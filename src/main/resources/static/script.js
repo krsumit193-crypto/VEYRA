@@ -810,45 +810,6 @@ if (backBtn) {
 }
 
 /* =====================================================
-   ACTION MESSAGE
-   ===================================================== */
-
-function addActionMessage(
-    text
-) {
-
-    if (!text) {
-        return;
-    }
-
-    const action =
-        document.createElement("div");
-
-    action.classList.add(
-        "message",
-        "action-message"
-    );
-
-    action.textContent =
-        text;
-
-    chatMessages.appendChild(
-        action
-    );
-
-    /* SAVE */
-
-    addMessageToHistory(
-        "action",
-        text
-    );
-
-    chatMessages.scrollTop =
-        chatMessages.scrollHeight;
-
-}
-
-/* =====================================================
    TYPING INDICATOR
    ===================================================== */
 
@@ -954,7 +915,7 @@ if (actionMatch) {
 
     data.reply = replyText.substring(actionMatch[0].length).trim();
 }
-data.reply = data.reply.replace(/["']\s*$/, "").trim();
+data.reply = (data.reply || "").replace(/["']\s*$/, "").trim();
 
             console.log("VEYRA raw response:", data);
 console.log("Action:", data.action);
@@ -1130,22 +1091,6 @@ const userMessage = createMessageElement({
     messageInput.value = "";
 
     /* =================================================
-       SIMPLE STORY REACTION
-       ================================================= */
-
-    if (
-        messageText
-            .toLowerCase()
-            .includes("seat")
-    ) {
-
-        addActionMessage(
-            "*Woh thoda surprised hokar tumhari taraf dekhti hai.*"
-        );
-
-    }
-
-    /* =================================================
        DEMO AI TYPING
        ================================================= */
 
@@ -1203,37 +1148,57 @@ if (messageInput) {
 
 if (languageSelect) {
 
+    const savedLanguage =
+        localStorage.getItem("veyra_language");
+
+    if (savedLanguage) {
+
+        languageSelect.value =
+            savedLanguage;
+
+    }
+
+    const applyLanguagePlaceholder = () => {
+
+        if (!messageInput) {
+            return;
+        }
+
+        if (languageSelect.value === "hi") {
+
+            messageInput.placeholder =
+                "अपना संदेश लिखें...";
+
+        }
+
+        else if (languageSelect.value === "hin") {
+
+            messageInput.placeholder =
+                "Kuch likho...";
+
+        }
+
+        else {
+
+            messageInput.placeholder =
+                "Type a message...";
+
+        }
+
+    };
+
+    applyLanguagePlaceholder();
+
     languageSelect.addEventListener(
         "change",
         () => {
 
-            const selectedLanguage =
-                languageSelect.value;
+            localStorage.setItem(
+                "veyra_language",
+                languageSelect.value
+            );
 
-            if (
-                selectedLanguage === "hi"
-            ) {
-
-                messageInput.placeholder =
-                    "अपना संदेश लिखें...";
-
-            }
-
-            else if (
-                selectedLanguage === "hin"
-            ) {
-
-                messageInput.placeholder =
-                    "Kuch likho...";
-
-            }
-
-            else {
-
-                messageInput.placeholder =
-                    "Type a message...";
-
-            }
+            applyLanguagePlaceholder();
 
         }
     );
