@@ -584,7 +584,7 @@ STRICT NATURAL CONVERSATION RULES:
                 .path(0)
                 .path("message")
                 .path("content")
-                .asText("");
+                .asString("");
     }
 
     private static boolean reasoningNotAllowed(RestClientResponseException e) {

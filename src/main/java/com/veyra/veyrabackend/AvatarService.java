@@ -155,13 +155,13 @@ public class AvatarService {
         if (images.isArray() && !images.isEmpty()) {
             JsonNode first = images.path(0);
 
-            String url = first.path("image_url").path("url").asText("");
+            String url = first.path("image_url").path("url").asString("");
 
             if (!url.isBlank()) {
                 return url;
             }
 
-            return first.path("url").asText("");
+            return first.path("url").asString("");
         }
 
         return "";
