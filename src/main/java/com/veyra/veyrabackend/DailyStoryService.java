@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -256,27 +255,16 @@ public class DailyStoryService {
     }
 
     private static boolean reasoningNotAllowed(RestClientResponseException e) {
+        return VeyraUtils.reasoningNotAllowed(e);
+    }
 
-        String body = e.getResponseBodyAsString();
-
-        return e.getStatusCode().value() == 400
-                && body != null
-                && body.toLowerCase(Locale.ROOT).contains("reasoning");
+    private static boolean isBlank(String value) {
+        return VeyraUtils.isBlank(value);
     }
 
     Story parseStory(String raw) {
 
-        String clean = raw == null ? "" : raw
-                .replace("```json", "")
-                .replace("```", "")
-                .trim();
-
-        int start = clean.indexOf('{');
-        int end = clean.lastIndexOf('}');
-
-        if (start >= 0 && end > start) {
-            clean = clean.substring(start, end + 1);
-        }
+        String clean = VeyraUtils.extractJsonContent(raw);
 
         Story story;
 
@@ -340,9 +328,5 @@ public class DailyStoryService {
             case "Late Night" -> "bg-317";
             default -> "bg-seat27";
         };
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 }

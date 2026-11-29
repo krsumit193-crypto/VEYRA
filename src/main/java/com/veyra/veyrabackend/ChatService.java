@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -588,16 +587,11 @@ STRICT NATURAL CONVERSATION RULES:
     }
 
     private static boolean reasoningNotAllowed(RestClientResponseException e) {
-
-        String body = e.getResponseBodyAsString();
-
-        return e.getStatusCode().value() == 400
-                && body != null
-                && body.toLowerCase(Locale.ROOT).contains("reasoning");
+        return VeyraUtils.reasoningNotAllowed(e);
     }
 
     private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
+        return VeyraUtils.isBlank(value);
     }
 
     private String buildStoryBlock(Story story) {
@@ -732,20 +726,8 @@ STRICT NATURAL CONVERSATION RULES:
     ChatResponse result = new ChatResponse();
 
     try {
-        String clean = aiContent
-                .replace("```json", "")
-                .replace("```", "")
-                .trim();
-
-        int start = clean.indexOf('{');
-        int end = clean.lastIndexOf('}');
-
-        if (start >= 0 && end > start) {
-            clean = clean.substring(start, end + 1);
-        }
-
+        String clean = VeyraUtils.extractJsonContent(aiContent);
         result = jsonMapper.readValue(clean, ChatResponse.class);
-
     } catch (Exception e) {
         System.err.println("VEYRA JSON parse error: " + e.getMessage());
         /*
