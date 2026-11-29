@@ -1,6 +1,9 @@
 # VEYRA 💗
 
 [![CI](https://github.com/krsumit193-crypto/VEYRA/actions/workflows/ci.yml/badge.svg)](https://github.com/krsumit193-crypto/VEYRA/actions/workflows/ci.yml)
+![Java](https://img.shields.io/badge/Java-21-orange?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-green?logo=springboot)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue)
 
 > Meet someone who remembers.
 
