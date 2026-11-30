@@ -136,6 +136,45 @@ nav a.active {
     color: #111118;
 }
 
+/* Story search */
+
+.story-search {
+    width: 100%;
+    max-width: 420px;
+    height: 42px;
+
+    margin: 0 0 14px;
+    padding: 0 16px;
+
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    outline: none;
+
+    background: rgba(255, 255, 255, 0.04);
+    color: #ffffff;
+
+    font-size: 14px;
+
+    transition: 0.2s;
+}
+
+.story-search:focus {
+    border-color: rgba(239, 156, 243, 0.5);
+    box-shadow: 0 0 0 3px rgba(239, 156, 243, 0.08);
+}
+
+.story-search::placeholder {
+    color: #777;
+}
+
+.story-search-empty {
+    display: none;
+
+    margin: 18px 0;
+
+    color: #92929e;
+}
+
 /* =====================================================
    HERO
    ===================================================== */

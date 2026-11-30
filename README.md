@@ -21,6 +21,7 @@ It is a single Spring Boot app: the Java backend serves the frontend, exposes th
 - 📄 Hash-routed pages (Home / Stories / Create / About) with genre tabs inside Stories, instead of one long scroll page
 - 🌙 One brand-new persona, with its own generated portrait, added automatically every day at 11 PM IST
 - 🌐 English, Hindi & Hinglish replies (language selector in the chat header, remembered across reloads)
+- 🔎 Search across the story catalog by title, hook or genre
 - 😊 Emoji picker
 - ⏱️ Message timestamps and ✓✓ read indicators
 - ⌨️ Typing indicator and retry on failure

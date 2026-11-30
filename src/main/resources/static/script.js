@@ -230,16 +230,17 @@ function getCurrentTime() {
 function addMessageToHistory(
     type,
     text,
-    action = ""
+    action = "",
+    storyId = currentStoryId
 ) {
 
-    if (!currentStoryId || !text) {
+    if (!storyId || !text) {
         return;
     }
 
     const history =
         getChatHistory(
-            currentStoryId
+            storyId
         );
 
     history.push({
@@ -259,7 +260,7 @@ function addMessageToHistory(
     });
 
     saveChatHistory(
-        currentStoryId,
+        storyId,
         history
     );
 
@@ -645,6 +646,13 @@ function openStory(storyId) {
 
     /* CURRENT STORY */
 
+    if (currentStoryId !== storyId) {
+
+        pendingMessage = "";
+        pendingHistory = [];
+
+    }
+
     currentStoryId =
         storyId;
 
@@ -849,7 +857,9 @@ function showTypingIndicator() {
 
 async function sendDemoAIResponse() {
 
-    if (!currentStoryId) {
+    const storyId = currentStoryId;
+
+    if (!storyId) {
         return;
     }
 isWaitingForAI = true;
@@ -863,7 +873,7 @@ if (sendBtn) {
     try {
 
         const story =
-            storiesData[currentStoryId];
+            storiesData[storyId];
 
         const response =
             await fetch(
@@ -879,7 +889,7 @@ if (sendBtn) {
                     body: JSON.stringify({
                         message: pendingMessage,
                         story: story.title,
-                        storyId: currentStoryId,
+                        storyId: storyId,
                         language:
                             languageSelect
                                 ? languageSelect.value
@@ -920,6 +930,23 @@ data.reply = (data.reply || "").replace(/["']\s*$/, "").trim();
             console.log("VEYRA raw response:", data);
 console.log("Action:", data.action);
 console.log("Reply:", data.reply);
+
+        /*
+         * The user may have opened another story while the reply was on
+         * its way. Save it to the original conversation instead of
+         * dropping it into whichever chat is open now.
+         */
+        if (currentStoryId !== storyId) {
+
+            addMessageToHistory(
+                "ai",
+                data.reply || "",
+                data.action || "",
+                storyId
+            );
+
+            return;
+        }
 
         /* =========================================
            AI ACTION + REPLY
@@ -975,6 +1002,10 @@ console.log("Reply:", data.reply);
 catch (error) {
     if (typing) {
         typing.remove();
+    }
+
+    if (currentStoryId !== storyId) {
+        return;
     }
 
     console.error("VEYRA AI Error:", error);
@@ -1464,11 +1495,99 @@ function buildSectionTabs() {
 
 }
 
+const storySearch =
+    document.getElementById("storySearch");
+
+const storySearchEmpty =
+    document.getElementById("storySearchEmpty");
+
+function matchesStorySearch(story, query) {
+
+    if (!query) {
+        return true;
+    }
+
+    const haystack = [
+        story.title,
+        story.hook,
+        (story.genres || []).join(" ")
+    ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+    return haystack.includes(query);
+
+}
+
+/**
+ * Applies the active section tab and the search box together, so a section
+ * disappears when nothing in it matches.
+ */
+function applyStoryFilters(selected) {
+
+    const query = storySearch
+        ? storySearch.value.trim().toLowerCase()
+        : "";
+
+    let visibleCards = 0;
+
+    document
+        .querySelectorAll(".story-section")
+        .forEach(block => {
+
+            let matchingCards = 0;
+
+            block
+                .querySelectorAll(".story-card")
+                .forEach(card => {
+
+                    const story =
+                        storiesData[card.dataset.storyId] || {};
+
+                    const matches =
+                        matchesStorySearch(story, query);
+
+                    card.style.display =
+                        matches ? "" : "none";
+
+                    if (matches) {
+                        matchingCards++;
+                    }
+
+                });
+
+            const sectionMatches =
+                selected === "All" ||
+                block.dataset.section === selected;
+
+            const show =
+                sectionMatches && matchingCards > 0;
+
+            block.style.display =
+                show ? "" : "none";
+
+            if (show) {
+                visibleCards += matchingCards;
+            }
+
+        });
+
+    if (storySearchEmpty) {
+
+        storySearchEmpty.style.display =
+            query && visibleCards === 0
+                ? "block"
+                : "none";
+
+    }
+
+}
+
 function applyRoute() {
 
     const route =
         currentRoute();
-
     const page =
         pageViews.some(view => view.dataset.page === route.page)
             ? route.page
@@ -1509,21 +1628,19 @@ function applyRoute() {
             });
         }
 
-        document
-            .querySelectorAll(".story-section")
-            .forEach(block => {
-                block.style.display =
-                    selected === "All" ||
-                    block.dataset.section === selected
-                        ? ""
-                        : "none";
-            });
+        applyStoryFilters(selected);
 
     }
 
 }
 
 window.addEventListener("hashchange", applyRoute);
+
+if (storySearch) {
+
+    storySearch.addEventListener("input", applyRoute);
+
+}
 
 buildSectionTabs();
 applyRoute();

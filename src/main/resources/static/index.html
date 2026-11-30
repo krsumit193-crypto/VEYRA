@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 
 </head>
 
@@ -68,9 +68,21 @@
                 Step into a story and make it your own.
             </p>
 
+            <input
+                id="storySearch"
+                class="story-search"
+                type="search"
+                placeholder="Search stories, hooks, moods..."
+                autocomplete="off"
+            >
+
             <div class="section-tabs" id="sectionTabs"></div>
 
             <div id="storySections"></div>
+
+            <p id="storySearchEmpty" class="story-search-empty">
+                Koi story nahi mili. Kuch aur try karo.
+            </p>
 
         </section>
 
@@ -197,17 +209,6 @@
 
 
 
-                    <!-- SEARCH -->
-
-                    <button
-                        class="header-action"
-                        title="Search"
-                    >
-                        🔍
-                    </button>
-
-
-
                     <!-- MORE -->
 
                    <button
@@ -265,6 +266,7 @@
                     type="text"
                     id="messageInput"
                     placeholder="Type a message..."
+                    maxlength="2000"
                 >
 
 
@@ -292,7 +294,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
 
 
 </body>
