@@ -23,6 +23,8 @@ public class ChatService {
 
     private static final int MAX_HISTORY_MESSAGES = 20;
     private static final int MAX_TOKENS = 400;
+    /** Longest user message or history entry sent to the model. */
+    private static final int MAX_MESSAGE_LENGTH = 2000;
     /** Second attempt when a reasoning model used up the first token budget. */
     private static final int MAX_RETRY_TOKENS = 1200;
     private static final double TEMPERATURE = 0.85;
@@ -408,7 +410,7 @@ STRICT NATURAL CONVERSATION RULES:
                 User message: %s
                 """.formatted(
                 storyTitle == null ? "" : storyTitle,
-                request.getMessage() == null ? "" : request.getMessage()
+                clampMessage(request.getMessage())
         );
 
         /*
@@ -447,12 +449,8 @@ STRICT NATURAL CONVERSATION RULES:
                     role = "assistant";
                 }
 
-                String content = chatMessage.getText();
+                String content = clampMessage(chatMessage.getText());
                 String action = chatMessage.getAction();
-
-                if (content == null) {
-                    content = "";
-                }
 
                 if (action == null) {
                     action = "";
@@ -720,6 +718,24 @@ STRICT NATURAL CONVERSATION RULES:
         }
 
         return null;
+    }
+
+    /**
+     * Keeps a single message from turning into an unbounded prompt.
+     */
+    static String clampMessage(String message) {
+
+        if (message == null) {
+            return "";
+        }
+
+        String trimmed = message.trim();
+
+        if (trimmed.length() <= MAX_MESSAGE_LENGTH) {
+            return trimmed;
+        }
+
+        return trimmed.substring(0, MAX_MESSAGE_LENGTH).trim();
     }
 
     ChatResponse parseAIResponse(String aiContent) {

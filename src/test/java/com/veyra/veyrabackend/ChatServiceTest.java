@@ -3,15 +3,20 @@ package com.veyra.veyrabackend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.client.RestClient;
 
 import tools.jackson.databind.json.JsonMapper;
 
 class ChatServiceTest {
+
+    @TempDir
+    Path dataDir;
 
     private ChatService service;
     private StoryCatalog catalog;
@@ -19,7 +24,7 @@ class ChatServiceTest {
     @BeforeEach
     void setUp() {
         JsonMapper jsonMapper = JsonMapper.builder().build();
-        catalog = new StoryCatalog(jsonMapper);
+        catalog = new StoryCatalog(jsonMapper, dataDir.toString());
         service = new ChatService(
                 RestClient.builder(),
                 jsonMapper,
@@ -111,5 +116,18 @@ class ChatServiceTest {
 
         assertEquals("", response.getAction());
         assertEquals("Haan.", response.getReply());
+    }
+
+    @Test
+    void clampsOverlongMessages() {
+        String clamped = ChatService.clampMessage("a".repeat(5000));
+
+        assertEquals(2000, clamped.length());
+    }
+
+    @Test
+    void keepsShortMessagesUnchanged() {
+        assertEquals("kya kar rahi ho?", ChatService.clampMessage("  kya kar rahi ho?  "));
+        assertEquals("", ChatService.clampMessage(null));
     }
 }
