@@ -1,8 +1,12 @@
 package com.veyra.veyrabackend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -10,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.client.RestClient;
+
+import com.sun.net.httpserver.HttpServer;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -129,5 +135,87 @@ class ChatServiceTest {
     void keepsShortMessagesUnchanged() {
         assertEquals("kya kar rahi ho?", ChatService.clampMessage("  kya kar rahi ho?  "));
         assertEquals("", ChatService.clampMessage(null));
+    }
+
+    @Test
+    void decodesUtf8ResponseEvenWithoutCharsetHeader() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+
+        server.createContext("/chat/completions", exchange -> {
+            String json = "{\"choices\":[{\"message\":{\"content\":"
+                    + "\"{\\\"action\\\":\\\"\\\",\\\"reply\\\":\\\"Haan \uD83D\uDE0A\\\"}\""
+                    + "},\"finish_reason\":\"stop\"}]}";
+
+            byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+
+            // Deliberately no charset, exactly like OpenRouter.
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, payload.length);
+            exchange.getResponseBody().write(payload);
+            exchange.close();
+        });
+
+        server.start();
+
+        try {
+            ChatService local = new ChatService(
+                    RestClient.builder(),
+                    JsonMapper.builder().build(),
+                    catalog,
+                    "http://127.0.0.1:" + server.getAddress().getPort()
+            );
+
+            ChatService.ModelReply reply = local.callOpenRouter(
+                    "test/model", List.of(), 20, true
+            );
+
+            assertEquals("{\"action\":\"\",\"reply\":\"Haan \uD83D\uDE0A\"}", reply.content());
+            assertFalse(reply.truncated());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void repairsMojibakeFromWrongCharset() {
+        ChatResponse response = service.parseAIResponse(
+                "{\"action\":\"\",\"reply\":\"Haan \u00F0\u0178\u02DC\u0160\"}"
+        );
+
+        assertEquals("Haan \uD83D\uDE0A", response.getReply());
+    }
+
+    @Test
+    void salvagesReplyFromTruncatedJson() {
+        ChatResponse response = service.parseAIResponse(
+                "{\"action\":\"She smiles.\",\"reply\":\"Bas seat 27 sambhaal rahi thi, tum"
+        );
+
+        assertEquals("She smiles.", response.getAction());
+        assertEquals("Bas seat 27 sambhaal rahi thi, tum", response.getReply());
+    }
+
+    @Test
+    void stripsControlCharactersAndReplacementGlyphs() {
+        assertEquals("Haan theek hoon", ChatService.sanitizeText("Haan\u0000 \uFFFDtheek hoon"));
+    }
+
+    @Test
+    void buildsModelFallbackChainWithoutDuplicates() {
+        assertEquals(
+                List.of("primary", "backup-a", "backup-b"),
+                ChatService.modelCandidates("primary", " backup-a , backup-b , primary ")
+        );
+        assertEquals(List.of("openrouter/free"),
+                ChatService.modelCandidates("  ", null));
+    }
+
+    @Test
+    void flagsGarbledOrEmptyRepliesAsUnusable() {
+        assertTrue(ChatService.looksUnusable(""));
+        assertTrue(ChatService.looksUnusable("\uFFFD\uFFFD\uFFFD\uFFFD"));
+        assertTrue(ChatService.looksUnusable("123 456"));
+
+        assertFalse(ChatService.looksUnusable("Haan, theek hoon 😊"));
     }
 }

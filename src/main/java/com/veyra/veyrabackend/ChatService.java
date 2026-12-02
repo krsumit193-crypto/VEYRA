@@ -1,13 +1,17 @@
 package com.veyra.veyrabackend;
 
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -22,14 +26,17 @@ import tools.jackson.databind.json.JsonMapper;
 public class ChatService {
 
     private static final int MAX_HISTORY_MESSAGES = 20;
-    private static final int MAX_TOKENS = 400;
+    private static final int MAX_TOKENS = 600;
     /** Longest user message or history entry sent to the model. */
     private static final int MAX_MESSAGE_LENGTH = 2000;
-    /** Second attempt when a reasoning model used up the first token budget. */
-    private static final int MAX_RETRY_TOKENS = 1200;
-    private static final double TEMPERATURE = 0.85;
+    /**
+     * Second attempt when the first reply was empty or cut off. Reasoning models
+     * spend part of the budget on hidden thinking, so the retry needs more room.
+     */
+    private static final int MAX_RETRY_TOKENS = 1500;
+    private static final double TEMPERATURE = 0.75;
 
-    /** Field labels a model may emit instead of the requested JSON. */
+    /** Labels a model may emit instead of the requested JSON. */
     private static final Pattern LABELED_ACTION_REPLY = Pattern.compile(
             "^action\\s*:\\s*(.*?)\\s*\\n+\\s*reply\\s*:\\s*(.+)$",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL
@@ -37,6 +44,14 @@ public class ChatService {
     private static final Pattern LABELED_REPLY = Pattern.compile(
             "^reply\\s*:\\s*(.+)$",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL
+    );
+
+    /** Fields inside a JSON object that was cut off before its closing brace. */
+    private static final Pattern JSON_ACTION_FIELD = Pattern.compile(
+            "\"action\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""
+    );
+    private static final Pattern JSON_REPLY_FIELD = Pattern.compile(
+            "\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"?"
     );
 
     private final RestClient restClient;
@@ -49,10 +64,25 @@ public class ChatService {
     @Value("${openrouter.model}")
     private String model;
 
+    /** Comma separated backups used when the preferred model is rate limited. */
+    @Value("${openrouter.fallback.models:}")
+    private String fallbackModels;
+
+    @Autowired
     public ChatService(
             RestClient.Builder restClientBuilder,
             JsonMapper jsonMapper,
             StoryCatalog storyCatalog
+    ) {
+        this(restClientBuilder, jsonMapper, storyCatalog,
+                "https://openrouter.ai/api/v1");
+    }
+
+    ChatService(
+            RestClient.Builder restClientBuilder,
+            JsonMapper jsonMapper,
+            StoryCatalog storyCatalog,
+            String baseUrl
     ) {
         SimpleClientHttpRequestFactory requestFactory =
                 new SimpleClientHttpRequestFactory();
@@ -62,7 +92,7 @@ public class ChatService {
 
         this.restClient = restClientBuilder
                 .requestFactory(requestFactory)
-                .baseUrl("https://openrouter.ai/api/v1")
+                .baseUrl(baseUrl)
                 .build();
 
         this.jsonMapper = jsonMapper;
@@ -294,13 +324,9 @@ If the user asks a simple yes/no question, give a clear and relevant
 answer. Do not invent unrelated events, activities, explanations,
 or random phrases.
 
-Examples:
-
-User: "Tum single ho kya?"
-Good reply: "Haan, single hoon. Tum kyun pooch rahe ho? 😊"
-
-Bad reply: "Haan, single hoon! Betauk move kr rahi hoon,
-toh match ka kya pata? Tum kya baat karti ho?"
+Never output placeholder text, garbled characters, repeated symbols,
+mojibake, or made-up words. If a word does not exist in Hindi,
+Hinglish or English, do not use it.
 
 Never introduce unrelated words or topics just to sound natural.
 Every sentence must make sense in the current conversation.
@@ -497,27 +523,46 @@ STRICT NATURAL CONVERSATION RULES:
          */
         try {
 
-            String aiContent;
+            ModelReply aiContent = callWithFallback(messages, MAX_TOKENS);
 
-            try {
-                aiContent = callOpenRouter(messages, MAX_TOKENS, true);
+            /*
+             * A reasoning model can burn the whole budget on hidden thinking and
+             * return half a sentence. Retry with more room before using it.
+             */
+            if (isBlank(aiContent.content()) || aiContent.truncated()) {
+                ModelReply retry = callWithFallback(messages, MAX_RETRY_TOKENS);
 
-            } catch (RestClientResponseException e) {
-                if (!reasoningNotAllowed(e)) {
-                    throw e;
+                if (!isBlank(retry.content())
+                        && (isBlank(aiContent.content()) || !retry.truncated())) {
+                    aiContent = retry;
                 }
-                aiContent = callOpenRouter(messages, MAX_TOKENS, false);
             }
 
-            if (isBlank(aiContent)) {
-                aiContent = callOpenRouter(messages, MAX_RETRY_TOKENS, false);
-            }
-
-            if (isBlank(aiContent)) {
+            if (isBlank(aiContent.content())) {
                 throw new RuntimeException("AI response content is empty.");
             }
 
-            return parseAIResponse(aiContent);
+            /*
+             * Some free models answer with garbled tokens or an empty reply.
+             * Treat that as a failed attempt instead of showing it to the user.
+             */
+            boolean rawUnusable = looksUnusable(aiContent.content());
+            ChatResponse parsed = parseAIResponse(aiContent.content());
+
+            if (rawUnusable || looksUnusable(parsed.getReply())) {
+                ModelReply retry = callWithFallback(messages, MAX_RETRY_TOKENS);
+
+                if (!isBlank(retry.content())
+                        && !looksUnusable(retry.content())) {
+                    parsed = parseAIResponse(retry.content());
+                }
+            }
+
+            if (looksUnusable(parsed.getReply())) {
+                throw new RuntimeException("AI response was not usable.");
+            }
+
+            return parsed;
 
         } catch (RestClientResponseException e) {
 
@@ -546,13 +591,57 @@ STRICT NATURAL CONVERSATION RULES:
         }
     }
 
+    /**
+     * Tries the configured model, then the fallbacks, moving on when a provider
+     * is rate limited or missing. {@code openrouter/free} is deliberately last:
+     * it routes to a random free model and some of them return broken text.
+     */
+    private ModelReply callWithFallback(List<Map<String, String>> messages,
+                                        int maxTokens) {
+
+        RestClientResponseException lastFailure = null;
+
+        for (String candidate : modelCandidates(model, fallbackModels)) {
+
+            try {
+                try {
+                    return callOpenRouter(candidate, messages, maxTokens, true);
+
+                } catch (RestClientResponseException e) {
+                    if (!reasoningNotAllowed(e)) {
+                        throw e;
+                    }
+                    return callOpenRouter(candidate, messages, maxTokens, false);
+                }
+
+            } catch (RestClientResponseException e) {
+                lastFailure = e;
+
+                if (!canTryNextModel(e)) {
+                    throw e;
+                }
+
+                System.err.println(
+                        "Model " + candidate + " unavailable (HTTP "
+                                + e.getStatusCode().value()
+                                + "), trying the next one."
+                );
+            }
+        }
+
+        throw lastFailure != null
+                ? lastFailure
+                : new IllegalStateException("No OpenRouter model configured.");
+    }
+
     /** One OpenRouter call. Returns the assistant's content, possibly blank. */
-    private String callOpenRouter(List<Map<String, String>> messages,
-                                  int maxTokens,
-                                  boolean disableReasoning) {
+    ModelReply callOpenRouter(String modelId,
+                              List<Map<String, String>> messages,
+                              int maxTokens,
+                              boolean disableReasoning) {
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", model);
+        body.put("model", modelId);
         body.put("messages", messages);
         body.put("max_tokens", maxTokens);
         body.put("temperature", TEMPERATURE);
@@ -561,27 +650,101 @@ STRICT NATURAL CONVERSATION RULES:
             body.put("reasoning", Map.of("effort", "none"));
         }
 
-        String responseBody = restClient
+        /*
+         * Read raw bytes instead of String: OpenRouter replies with
+         * "Content-Type: application/json" and no charset, and Spring's String
+         * converter then falls back to ISO-8859-1. That turned emoji and dashes
+         * into mojibake such as "ðŸ˜Š", which reached the chat bubble as "d???".
+         */
+        byte[] responseBody = restClient
                 .post()
                 .uri("/chat/completions")
                 .header("Authorization", "Bearer " + apiKey)
                 .header("Content-Type", "application/json")
                 .body(body)
                 .retrieve()
-                .body(String.class);
+                .body(byte[].class);
 
-        if (responseBody == null || responseBody.isBlank()) {
+        if (responseBody == null || responseBody.length == 0) {
             throw new RuntimeException("OpenRouter returned an empty response.");
         }
 
-        JsonNode json = jsonMapper.readTree(responseBody);
+        JsonNode json = jsonMapper.readTree(
+                new String(responseBody, StandardCharsets.UTF_8)
+        );
 
-        return json
-                .path("choices")
-                .path(0)
+        JsonNode choice = json.path("choices").path(0);
+
+        String content = choice
                 .path("message")
                 .path("content")
                 .asString("");
+
+        boolean truncated = "length".equalsIgnoreCase(
+                choice.path("finish_reason").asString("")
+        );
+
+        return new ModelReply(content, truncated);
+    }
+
+    /** Primary model first, then comma separated fallbacks, without duplicates. */
+    static List<String> modelCandidates(String primary, String fallbacks) {
+
+        LinkedHashSet<String> candidates = new LinkedHashSet<>();
+
+        addCandidate(candidates, primary);
+
+        if (fallbacks != null) {
+            for (String fallback : fallbacks.split(",")) {
+                addCandidate(candidates, fallback);
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            candidates.add("openrouter/free");
+        }
+
+        return List.copyOf(candidates);
+    }
+
+    private static void addCandidate(LinkedHashSet<String> candidates, String value) {
+        if (!isBlank(value)) {
+            candidates.add(value.trim());
+        }
+    }
+
+    private static boolean canTryNextModel(RestClientResponseException e) {
+        int status = e.getStatusCode().value();
+        return status == 402 || status == 404 || status == 429 || status >= 500;
+    }
+
+    /**
+     * A reply made of replacement characters or one without a single letter is
+     * model noise, not dialogue.
+     */
+    static boolean looksUnusable(String text) {
+
+        if (isBlank(text)) {
+            return true;
+        }
+
+        int letters = 0;
+        int broken = 0;
+
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+
+            if (c == '\uFFFD') {
+                broken++;
+            } else if (Character.isLetter(c)) {
+                letters++;
+            }
+        }
+
+        return letters == 0 || broken > 3;
+    }
+
+    record ModelReply(String content, boolean truncated) {
     }
 
     private static boolean reasoningNotAllowed(RestClientResponseException e) {
@@ -750,14 +913,18 @@ STRICT NATURAL CONVERSATION RULES:
          * Free models sometimes ignore the JSON instruction. Keep the reply
          * usable: if they sent a narration line followed by dialogue, show the
          * narration as the action instead of mixing it into the spoken text.
+         * A response cut off mid-JSON still has readable field values.
          */
-        String[] plain = splitPlainTextReply(aiContent);
+        String[] salvaged = salvageTruncatedJson(aiContent);
+        String[] plain = salvaged != null
+                ? salvaged
+                : splitPlainTextReply(aiContent);
         result.setAction(plain[0]);
         result.setReply(plain[1]);
     }
 
-    String action = result.getAction() == null ? "" : result.getAction().trim();
-    String reply = result.getReply() == null ? "" : result.getReply().trim();
+    String action = sanitizeText(result.getAction());
+    String reply = sanitizeText(result.getReply());
 
     // Extract action prefix from reply, even if followed by a quote.
     Pattern pattern = Pattern.compile(
@@ -787,9 +954,153 @@ STRICT NATURAL CONVERSATION RULES:
         }
     }
 
-    result.setAction(action);
-    result.setReply(reply);
+    result.setAction(sanitizeText(action));
+    result.setReply(sanitizeText(reply));
     return result;
 }
+
+    /**
+     * Pulls the two fields out of a JSON object that was truncated before its
+     * closing brace, e.g. {@code {"action":"She smiles","reply":"Bas tumhara}.
+     * Returns {@code null} when there is no readable reply value.
+     */
+    static String[] salvageTruncatedJson(String text) {
+
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+
+        Matcher reply = JSON_REPLY_FIELD.matcher(text);
+
+        if (!reply.find()) {
+            return null;
+        }
+
+        String replyText = unescapeJson(reply.group(1)).trim();
+
+        if (replyText.isBlank()) {
+            return null;
+        }
+
+        Matcher action = JSON_ACTION_FIELD.matcher(text);
+        String actionText = action.find()
+                ? unescapeJson(action.group(1)).trim()
+                : "";
+
+        return new String[]{actionText, replyText};
+    }
+
+    private static String unescapeJson(String value) {
+
+        StringBuilder out = new StringBuilder(value.length());
+
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+
+            if (c != '\\' || i + 1 >= value.length()) {
+                out.append(c);
+                continue;
+            }
+
+            char next = value.charAt(++i);
+
+            switch (next) {
+                case 'n' -> out.append('\n');
+                case 't' -> out.append('\t');
+                case 'r' -> out.append('\r');
+                case 'b' -> out.append('\b');
+                case 'f' -> out.append('\f');
+                case 'u' -> {
+                    if (i + 4 < value.length()) {
+                        try {
+                            out.append((char) Integer.parseInt(
+                                    value.substring(i + 1, i + 5), 16));
+                            i += 4;
+                        } catch (NumberFormatException e) {
+                            out.append("\\u");
+                        }
+                    } else {
+                        out.append("\\u");
+                    }
+                }
+                default -> out.append(next);
+            }
+        }
+
+        return out.toString();
+    }
+
+    /**
+     * Removes control characters and repairs text that was decoded with the
+     * wrong charset, so stray bytes never reach the chat bubble.
+     */
+    static String sanitizeText(String value) {
+
+        if (value == null) {
+            return "";
+        }
+
+        return repairMojibake(value)
+                .replace("\u0000", "")
+                .replace('\u00A0', ' ')
+                .replace("\uFFFD", "")
+                .replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "")
+                .trim();
+    }
+
+    /**
+     * Turns wrongly decoded UTF-8 (for example {@code ðŸ˜Š}) back into the
+     * original characters. Leaves normal text untouched.
+     */
+    static String repairMojibake(String value) {
+
+        if (value == null || value.isEmpty() || !looksLikeMojibake(value)) {
+            return value;
+        }
+
+        String latin1 = new String(
+                value.getBytes(StandardCharsets.ISO_8859_1),
+                StandardCharsets.UTF_8
+        );
+
+        if (!latin1.contains("\uFFFD")) {
+            return latin1;
+        }
+
+        try {
+            String cp1252 = new String(
+                    value.getBytes(Charset.forName("windows-1252")),
+                    StandardCharsets.UTF_8
+            );
+
+            if (!cp1252.contains("\uFFFD")) {
+                return cp1252;
+            }
+        } catch (RuntimeException ignored) {
+            // windows-1252 is optional on very small runtimes; keep the input.
+        }
+
+        return value;
+    }
+
+    private static boolean looksLikeMojibake(String value) {
+
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+
+            if (c >= '\u0080' && c <= '\u009F') {
+                return true;
+            }
+
+            if (c == '\u00C3' || c == '\u00C2'
+                    || c == '\u00E2' || c == '\u00F0'
+                    || c == '\u0178' || c == '\u02DC'
+                    || c == '\u0160' || c == '\u20AC') {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
 }
