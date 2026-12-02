@@ -1169,6 +1169,7 @@ nav a.active {
     opacity: 0.9;
     line-height: 1.6;
     margin-bottom: 8px;
+    white-space: pre-wrap;
 }
 
 /* AI spoken dialogue */
@@ -1176,6 +1177,8 @@ nav a.active {
     color: #f5f5f7;
     font-size: 15px;
     font-style: normal;
+    line-height: 1.65;
+    white-space: pre-wrap;
 }
 
 .user-action {
