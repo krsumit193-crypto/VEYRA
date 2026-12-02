@@ -211,6 +211,26 @@ class ChatServiceTest {
     }
 
     @Test
+    void parsesArrayWrappedObjectReply() {
+        ChatResponse response = service.parseAIResponse(
+                "[{\"action\":\"She smiles.\",\"reply\":\"Haan.\"}]"
+        );
+
+        assertEquals("She smiles.", response.getAction());
+        assertEquals("Haan.", response.getReply());
+    }
+
+    @Test
+    void parsesArrayOfStringsReply() {
+        ChatResponse response = service.parseAIResponse(
+                "[\"She looks up.\", \"Haan, bolo.\"]"
+        );
+
+        assertEquals("She looks up.", response.getAction());
+        assertEquals("Haan, bolo.", response.getReply());
+    }
+
+    @Test
     void flagsGarbledOrEmptyRepliesAsUnusable() {
         assertTrue(ChatService.looksUnusable(""));
         assertTrue(ChatService.looksUnusable("\uFFFD\uFFFD\uFFFD\uFFFD"));

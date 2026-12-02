@@ -844,8 +844,7 @@ STRICT NATURAL CONVERSATION RULES:
         if (breakIndex > 0) {
             String firstLine = normalized.substring(0, breakIndex).trim();
 
-            if (firstLine.length() <= 200
-                    && firstLine.matches("(?i)^(she|he|they|the|a|an)\\b.*[.!?]$")) {
+            if (looksLikeNarration(firstLine)) {
 
                 String dialogue = normalized.substring(breakIndex).trim();
 
@@ -856,6 +855,12 @@ STRICT NATURAL CONVERSATION RULES:
         }
 
         return new String[]{"", normalized};
+    }
+
+    /** True for a short English narration line such as "She looks away.". */
+    private static boolean looksLikeNarration(String line) {
+        return line.length() <= 200
+                && line.matches("(?i)^(she|he|they|the|a|an)\\b.*[.!?]$");
     }
 
     /**
@@ -913,9 +918,13 @@ STRICT NATURAL CONVERSATION RULES:
          * Free models sometimes ignore the JSON instruction. Keep the reply
          * usable: if they sent a narration line followed by dialogue, show the
          * narration as the action instead of mixing it into the spoken text.
-         * A response cut off mid-JSON still has readable field values.
+         * A response cut off mid-JSON still has readable field values, and some
+         * models wrap the object in an array.
          */
-        String[] salvaged = salvageTruncatedJson(aiContent);
+        String[] parsedArray = parseArrayReply(aiContent);
+        String[] salvaged = parsedArray != null
+                ? parsedArray
+                : salvageTruncatedJson(aiContent);
         String[] plain = salvaged != null
                 ? salvaged
                 : splitPlainTextReply(aiContent);
@@ -958,6 +967,67 @@ STRICT NATURAL CONVERSATION RULES:
     result.setReply(sanitizeText(reply));
     return result;
 }
+
+    /**
+     * Some models return the answer as a JSON array instead of an object:
+     * {@code [{"action":"She smiles","reply":"Haan"}]} or
+     * {@code ["She smiles.", "Haan."]}. Returns {@code null} when the text is
+     * not an array we can read.
+     */
+    String[] parseArrayReply(String text) {
+
+        String trimmed = text == null ? "" : text.trim();
+
+        if (!trimmed.startsWith("[")) {
+            return null;
+        }
+
+        try {
+            JsonNode array = jsonMapper.readTree(trimmed);
+
+            if (!array.isArray() || array.isEmpty()) {
+                return null;
+            }
+
+            JsonNode first = array.get(0);
+
+            if (first.isObject()) {
+                ChatResponse parsed = jsonMapper.treeToValue(first, ChatResponse.class);
+
+                return new String[]{
+                        parsed.getAction() == null ? "" : parsed.getAction(),
+                        parsed.getReply() == null ? "" : parsed.getReply()
+                };
+            }
+
+            if (!first.isString()) {
+                return null;
+            }
+
+            String firstText = first.asString("").trim();
+
+            if (array.size() == 1) {
+                return new String[]{"", firstText};
+            }
+
+            JsonNode second = array.get(1);
+
+            if (!second.isString()) {
+                return new String[]{"", firstText};
+            }
+
+            String secondText = second.asString("").trim();
+
+            if (looksLikeNarration(secondText) && !looksLikeNarration(firstText)) {
+                return new String[]{secondText, firstText};
+            }
+
+            return new String[]{firstText, secondText};
+
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
     /**
      * Pulls the two fields out of a JSON object that was truncated before its
