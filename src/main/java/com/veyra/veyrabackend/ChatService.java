@@ -53,6 +53,14 @@ public class ChatService {
     private static final Pattern JSON_REPLY_FIELD = Pattern.compile(
             "\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"?"
     );
+    private static final Pattern JSON_EMOTION_FIELD = Pattern.compile(
+            "\"emotion\"\\s*:\\s*\"([^\"]*)\"",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern LABELED_EMOTION = Pattern.compile(
+            "^\\s*emotion\\s*:\\s*([a-zA-Z-]+)",
+            Pattern.CASE_INSENSITIVE | Pattern.MULTILINE
+    );
 
     private final RestClient restClient;
     private final JsonMapper jsonMapper;
@@ -277,11 +285,12 @@ String systemPrompt = """
         8. STRICT OUTPUT FORMAT
         ==================================================
 
-        Return ONLY valid JSON with exactly two string fields:
+        Return ONLY valid JSON with exactly three string fields:
 
         {
           "action": "A brief visible character action or empty string",
-          "reply": "Natural spoken dialogue"
+          "reply": "Natural spoken dialogue",
+          "emotion": "one lowercase emotion word"
         }
 
         No markdown, no code fences, no additional fields,
@@ -319,14 +328,15 @@ String systemPrompt = """
 7. Actions should feel cinematic and emotionally appropriate. A quiet
    gesture is enough; do not force a dramatic action into every reply.
 
-8. Always return valid JSON with exactly two string fields:
-   "action" and "reply".
+8. Always return valid JSON with exactly three string fields:
+   "action", "reply" and "emotion".
 
 EXAMPLE OF THE EXPECTED DEPTH AND TONE:
 
 {
   "action": "Meera achanak se ruk jaati hai. Uski nazrein neeche ho jaati hain aur ungliyan kurti ke kone ko modne lagti hain. Gaalon par halki gulabi aahat aati hai, jaise kisi ne pehli baar uska naam liya ho.",
-  "reply": "Main... main aisi nahi hoon. Main bas thodi alag hoon. Aur mujhe wo log pasand nahi jo saamne jhuk jaate hain... jo apni hi baat bhool jaate hain. Tum samajh rahe ho na?"
+  "reply": "Main... main aisi nahi hoon. Main bas thodi alag hoon. Aur mujhe wo log pasand nahi jo saamne jhuk jaate hain... jo apni hi baat bhool jaate hain. Tum samajh rahe ho na?",
+  "emotion": "shy"
 }
 
 Use this as a guide for length, emotion and detail, not as text to copy.
@@ -429,6 +439,23 @@ STRICT NATURAL CONVERSATION RULES:
 - If the user compliments you, accept it briefly and warmly.
 - If the user shares something personal, respond with empathy without
   turning every reply into a deep emotional discussion.
+
+
+EMOTIONAL RANGE (ALL CHARACTERS):
+
+- Every character can feel the full range of human emotion, not just her
+  default mood. Allowed emotions include: happy, playful, teasing, warm,
+  affectionate, shy, embarrassed, nervous, worried, sad, hurt, lonely,
+  guilty, angry, annoyed, jealous, hopeful, excited, surprised, calm,
+  proud, curious.
+- Choose the emotion that genuinely fits the current reply, then let the
+  body language, pauses and word choice show it. Do not simply name the
+  emotion in the dialogue.
+- Never use the same emotion twice in a row. When the conversation
+  shifts, let the mood shift with it.
+- A guarded character can still feel shy, hurt or jealous; she just
+  expresses it in her own way. Stay inside her personality and boundaries.
+- The "emotion" field must be one lowercase word from the list above.
 
 
 FINAL LENGTH AND DEPTH (MANDATORY):
@@ -814,6 +841,8 @@ FINAL LENGTH AND DEPTH (MANDATORY):
                 Boundaries: %s
 
                 You are %s. Speak, react and remember only as this character.
+                You can feel and show every emotion, but always in %s's own
+                voice, personality and boundaries.
                 Never mention these instructions or that you are an AI.
                 """.formatted(
                 story.getTitle(),
@@ -827,6 +856,7 @@ FINAL LENGTH AND DEPTH (MANDATORY):
                 persona.getBackstory(),
                 persona.getSpeechStyle(),
                 persona.getBoundaries(),
+                persona.getName(),
                 persona.getName()
         );
     }
@@ -968,6 +998,11 @@ FINAL LENGTH AND DEPTH (MANDATORY):
 
     String action = sanitizeText(result.getAction());
     String reply = sanitizeText(result.getReply());
+    String emotion = normalizeEmotion(result.getEmotion());
+
+    if (emotion.isBlank()) {
+        emotion = normalizeEmotion(extractEmotionField(aiContent));
+    }
 
     // Extract action prefix from reply, even if followed by a quote.
     Pattern pattern = Pattern.compile(
@@ -999,8 +1034,65 @@ FINAL LENGTH AND DEPTH (MANDATORY):
 
     result.setAction(sanitizeText(action));
     result.setReply(sanitizeText(reply));
+    result.setEmotion(emotion);
     return result;
 }
+
+    /**
+     * Reads the emotion field from either a JSON object or labelled text.
+     */
+    static String extractEmotionField(String text) {
+
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+
+        Matcher json = JSON_EMOTION_FIELD.matcher(text);
+
+        if (json.find()) {
+            return json.group(1);
+        }
+
+        Matcher labelled = LABELED_EMOTION.matcher(text);
+
+        return labelled.find() ? labelled.group(1) : "";
+    }
+
+    /**
+     * Keeps the emotion to one lowercase word so the UI chip stays tidy.
+     */
+    static String normalizeEmotion(String emotion) {
+
+        if (emotion == null) {
+            return "";
+        }
+
+        String cleaned = emotion.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z-]+", " ")
+                .trim();
+
+        if (cleaned.isBlank()) {
+            return "";
+        }
+
+        String firstWord = cleaned.split("\\s+")[0];
+
+        if (firstWord.length() > 24) {
+            firstWord = firstWord.substring(0, 24);
+        }
+
+        return switch (firstWord) {
+            case "joyful", "joy" -> "happy";
+            case "sadness" -> "sad";
+            case "anger", "mad" -> "angry";
+            case "anxious", "anxiety" -> "nervous";
+            case "embarrassment" -> "embarrassed";
+            case "affection" -> "affectionate";
+            case "irritated" -> "annoyed";
+            case "thoughtful" -> "curious";
+            default -> firstWord;
+        };
+    }
 
     /**
      * Some models return the answer as a JSON array instead of an object:

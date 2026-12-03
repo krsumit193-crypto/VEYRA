@@ -1160,6 +1160,20 @@ nav a.active {
     font-style: normal;
 }
 
+/* AI emotion chip */
+.ai-emotion {
+    display: inline-block;
+    margin-bottom: 7px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(185, 160, 255, 0.14);
+    border: 1px solid rgba(185, 160, 255, 0.28);
+    color: #cbb6ff;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+}
+
 /* AI character action */
 .ai-action {
     display: block;

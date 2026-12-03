@@ -231,6 +231,43 @@ class ChatServiceTest {
     }
 
     @Test
+    void parsesEmotionFromJson() {
+        ChatResponse response = service.parseAIResponse(
+                "{\"action\":\"She looks away.\",\"reply\":\"Haan.\",\"emotion\":\"Shy\"}"
+        );
+
+        assertEquals("shy", response.getEmotion());
+    }
+
+    @Test
+    void leavesEmotionEmptyWhenTheModelOmitsIt() {
+        ChatResponse response = service.parseAIResponse(
+                "{\"action\":\"\",\"reply\":\"Haan.\"}"
+        );
+
+        assertEquals("", response.getEmotion());
+    }
+
+    @Test
+    void readsEmotionFromTruncatedJson() {
+        ChatResponse response = service.parseAIResponse(
+                "{\"emotion\":\"hurt\",\"action\":\"She looks away.\",\"reply\":\"Bas thik hoon"
+        );
+
+        assertEquals("hurt", response.getEmotion());
+        assertEquals("She looks away.", response.getAction());
+    }
+
+    @Test
+    void normalizesEmotionWords() {
+        assertEquals("happy", ChatService.normalizeEmotion(" Joyful! "));
+        assertEquals("angry", ChatService.normalizeEmotion("ANGER"));
+        assertEquals("shy", ChatService.normalizeEmotion("\"shy\""));
+        assertEquals("", ChatService.normalizeEmotion(null));
+        assertEquals("", ChatService.normalizeEmotion("123"));
+    }
+
+    @Test
     void flagsGarbledOrEmptyRepliesAsUnusable() {
         assertTrue(ChatService.looksUnusable(""));
         assertTrue(ChatService.looksUnusable("\uFFFD\uFFFD\uFFFD\uFFFD"));

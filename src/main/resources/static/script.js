@@ -231,6 +231,7 @@ function addMessageToHistory(
     type,
     text,
     action = "",
+    emotion = "",
     storyId = currentStoryId
 ) {
 
@@ -254,6 +255,9 @@ function addMessageToHistory(
         action:
             action,
 
+        emotion:
+            emotion,
+
         time:
             getCurrentTime()
 
@@ -264,6 +268,45 @@ function addMessageToHistory(
         history
     );
 
+}
+
+/* =====================================================
+   EMOTION CHIP
+   ===================================================== */
+
+const EMOTION_EMOJI = {
+    happy: "😊",
+    playful: "😏",
+    teasing: "😏",
+    warm: "🥰",
+    affectionate: "💗",
+    shy: "😳",
+    embarrassed: "😳",
+    nervous: "😬",
+    worried: "😟",
+    sad: "😢",
+    hurt: "💔",
+    lonely: "🌙",
+    guilty: "😔",
+    angry: "😠",
+    annoyed: "😤",
+    jealous: "😒",
+    hopeful: "🌟",
+    excited: "🤩",
+    surprised: "😲",
+    calm: "😌",
+    proud: "😌",
+    curious: "🤔"
+};
+
+function emotionLabel(emotion) {
+    const key = String(emotion || "").toLowerCase().trim();
+
+    if (!key) {
+        return "";
+    }
+
+    return `${EMOTION_EMOJI[key] || "💭"} ${key}`;
 }
 
 /* =====================================================
@@ -317,6 +360,21 @@ if (
 
     message.appendChild(action);
 }
+
+    /* =================================================
+       AI EMOTION CHIP
+       ================================================= */
+
+    if (
+        messageData.type === "ai" &&
+        messageData.emotion &&
+        messageData.emotion.trim() !== ""
+    ) {
+        const chip = document.createElement("span");
+        chip.classList.add("ai-emotion");
+        chip.textContent = emotionLabel(messageData.emotion);
+        message.appendChild(chip);
+    }
 
     /* =================================================
        AI ACTION / THOUGHT
@@ -942,6 +1000,7 @@ console.log("Reply:", data.reply);
                 "ai",
                 data.reply || "",
                 data.action || "",
+                data.emotion || "",
                 storyId
             );
 
@@ -971,6 +1030,9 @@ console.log("Reply:", data.reply);
                     action:
                         data.action || "",
 
+                    emotion:
+                        data.emotion || "",
+
                     time:
                         getCurrentTime()
 
@@ -986,7 +1048,9 @@ console.log("Reply:", data.reply);
 
                 data.reply || "",
 
-                data.action || ""
+                data.action || "",
+
+                data.emotion || ""
 
             );
 
