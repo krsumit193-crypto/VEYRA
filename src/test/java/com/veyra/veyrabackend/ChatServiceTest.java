@@ -240,12 +240,12 @@ class ChatServiceTest {
     }
 
     @Test
-    void leavesEmotionEmptyWhenTheModelOmitsIt() {
+    void infersAnEmotionWhenTheModelOmitsIt() {
         ChatResponse response = service.parseAIResponse(
                 "{\"action\":\"\",\"reply\":\"Haan.\"}"
         );
 
-        assertEquals("", response.getEmotion());
+        assertEquals("warm", response.getEmotion());
     }
 
     @Test
@@ -265,6 +265,26 @@ class ChatServiceTest {
         assertEquals("shy", ChatService.normalizeEmotion("\"shy\""));
         assertEquals("", ChatService.normalizeEmotion(null));
         assertEquals("", ChatService.normalizeEmotion("123"));
+    }
+
+    @Test
+    void infersEmotionWhenTheModelOmitsIt() {
+        ChatResponse response = service.parseAIResponse(
+                "{\"action\":\"Uski nazrein neeche ho jaati hain aur gaal gulabi ho jaate hain.\",\"reply\":\"Main aisi nahi hoon.\"}"
+        );
+
+        assertEquals("shy", response.getEmotion());
+    }
+
+    @Test
+    void infersEmotionFromDialogueCues() {
+        assertEquals("angry", ChatService.inferEmotion("Ab bas karo, mujhe gussa aa raha hai."));
+        assertEquals("hurt", ChatService.inferEmotion("Aankhon mein aansu aa gaye the us raat."));
+        assertEquals("jealous", ChatService.inferEmotion("Tum kisi aur se baat kar rahe the na?"));
+        assertEquals("playful", ChatService.inferEmotion("Woh halki si hansi ke saath muskura deti hai."));
+        assertEquals("curious", ChatService.inferEmotion("Tumhe farak kyun pad raha hai?"));
+        assertEquals("warm", ChatService.inferEmotion("Woh chupchap paas baith jaati hai."));
+        assertEquals("", ChatService.inferEmotion("   "));
     }
 
     @Test

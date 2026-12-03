@@ -1032,11 +1032,100 @@ FINAL LENGTH AND DEPTH (MANDATORY):
         }
     }
 
+    // Fallback models sometimes drop the emotion field. Infer one from the
+    // actual narration and dialogue so every reply still shows a mood.
+    if (emotion.isBlank()) {
+        emotion = inferEmotion(action + " " + reply);
+    }
+
     result.setAction(sanitizeText(action));
     result.setReply(sanitizeText(reply));
     result.setEmotion(emotion);
     return result;
 }
+
+    /**
+     * Best-effort emotion guess for models that omit the emotion field.
+     * Order matters: stronger cues are checked before softer ones.
+     */
+    static String inferEmotion(String text) {
+
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+
+        if (containsAny(t, "gussa", "angry", "naraz", "bas karo", "chup raho",
+                "enough", "irritat", "annoyed", "shut up")) {
+            return "angry";
+        }
+
+        if (containsAny(t, "aansu", "rona", "ro rahi", "hurt", "dard", "toot",
+                "dukh", "sad", "broken", "miss karti", "akela", "lonely", "tanha")) {
+            return "hurt";
+        }
+
+        if (containsAny(t, "jala", "jealous", "kisi aur", "who was she", "who was he",
+                "uske saath", "usse mili")) {
+            return "jealous";
+        }
+
+        if (containsAny(t, "sharm", "blush", "gulabi", "nazar neeche", "shy",
+                "embarrass", "chehra laal", "aankhein neeche")) {
+            return "shy";
+        }
+
+        if (containsAny(t, "pareshan", "worr", "nervous", "ghabra", "anxious",
+                "darr", "scared", "afraid")) {
+            return "nervous";
+        }
+
+        if (containsAny(t, "muskura", "smirk", "tease", "chidha", "halki si hansi",
+                "playful", "mischiev", "hans deti", "hans deta")) {
+            return "playful";
+        }
+
+        if (containsAny(t, "pyaar", "warm", "tender", "dheere se", "affection",
+                "softly", "gale laga", "haath pakad")) {
+            return "affectionate";
+        }
+
+        if (containsAny(t, "khushi", "excited", "chamak", "can't wait", "josh")) {
+            return "excited";
+        }
+
+        if (containsAny(t, "hairan", "shock", "surprise", "kya?", "really?")) {
+            return "surprised";
+        }
+
+        if (containsAny(t, "soch", "curious", "wondering", "sawaal", "kyun")) {
+            return "curious";
+        }
+
+        if (containsAny(t, "shaant", "calm", "sukoon", "relax", "thik hoon")) {
+            return "calm";
+        }
+
+        if (t.contains("?")) {
+            return "curious";
+        }
+
+        if (t.contains("!")) {
+            return "happy";
+        }
+
+        return "warm";
+    }
+
+    private static boolean containsAny(String text, String... needles) {
+        for (String needle : needles) {
+            if (text.contains(needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * Reads the emotion field from either a JSON object or labelled text.
