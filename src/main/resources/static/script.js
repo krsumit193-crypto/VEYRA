@@ -62,8 +62,14 @@ const chatStatus =
 const chatAvatar =
     document.querySelector(".chat-avatar");
 
+const moodPill =
+    document.getElementById("moodPill");
+
 const chatMessages =
     document.querySelector(".chat-messages");
+
+const scrollBottomBtn =
+    document.getElementById("scrollBottomBtn");
 
 const backBtn =
     document.getElementById("backBtn");
@@ -310,6 +316,139 @@ function emotionLabel(emotion) {
 }
 
 /* =====================================================
+   MOOD PALETTE + AMBIENCE
+   ===================================================== */
+
+const EMOTION_COLOR = {
+    happy: "#ffd166",
+    playful: "#ffa8d5",
+    teasing: "#ffa8d5",
+    warm: "#ff8fab",
+    affectionate: "#ff8fab",
+    shy: "#f0a6ca",
+    embarrassed: "#f0a6ca",
+    nervous: "#b8a9ff",
+    worried: "#b8a9ff",
+    sad: "#7aa2ff",
+    hurt: "#7aa2ff",
+    lonely: "#8f9bd6",
+    guilty: "#a89bd6",
+    angry: "#ff6b6b",
+    annoyed: "#ff9068",
+    jealous: "#9ed36f",
+    hopeful: "#7ee0c0",
+    excited: "#ffb347",
+    surprised: "#ffc857",
+    calm: "#8fd3d0",
+    proud: "#d9bc8c",
+    curious: "#a5c8ff"
+};
+
+const DEFAULT_MOOD_COLOR = "#b9a0ff";
+
+function emotionColor(emotion) {
+    const key = String(emotion || "").toLowerCase().trim();
+
+    return EMOTION_COLOR[key] || DEFAULT_MOOD_COLOR;
+}
+
+function hexToRgba(hex, alpha) {
+    const clean = String(hex || "").replace("#", "");
+
+    if (clean.length !== 6) {
+        return `rgba(185, 160, 255, ${alpha})`;
+    }
+
+    const r = parseInt(clean.substring(0, 2), 16);
+    const g = parseInt(clean.substring(2, 4), 16);
+    const b = parseInt(clean.substring(4, 6), 16);
+
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function setMood(emotion) {
+    if (!chatScreen) {
+        return;
+    }
+
+    const key = String(emotion || "").toLowerCase().trim();
+    const color = emotionColor(key);
+
+    chatScreen.style.setProperty("--mood-color", color);
+    chatScreen.style.setProperty(
+        "--mood-soft",
+        hexToRgba(color, 0.14)
+    );
+
+    if (moodPill) {
+        if (!key) {
+            moodPill.hidden = true;
+        }
+
+        else {
+            moodPill.hidden = false;
+            moodPill.textContent = emotionLabel(key);
+            moodPill.style.color = color;
+            moodPill.style.borderColor = hexToRgba(color, 0.4);
+            moodPill.style.background = hexToRgba(color, 0.12);
+        }
+    }
+
+    if (key && chatAvatar) {
+        chatAvatar.classList.remove("mood-bump");
+        void chatAvatar.offsetWidth;
+        chatAvatar.classList.add("mood-bump");
+    }
+}
+
+function showToast(text) {
+    let toast = document.getElementById("veyraToast");
+
+    if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "veyraToast";
+        toast.className = "veyra-toast";
+        document.body.appendChild(toast);
+    }
+
+    toast.textContent = text;
+    toast.classList.add("show");
+
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+        toast.classList.remove("show");
+    }, 1600);
+}
+
+async function copyText(text) {
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch (error) {
+        /* fall through to the legacy path */
+    }
+
+    try {
+        const helper = document.createElement("textarea");
+        helper.value = text;
+        helper.style.position = "fixed";
+        helper.style.top = "-1000px";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+
+        const copied = document.execCommand("copy");
+        helper.remove();
+
+        return copied;
+    } catch (error) {
+        return false;
+    }
+}
+
+/* =====================================================
    CREATE MESSAGE ELEMENT
    ===================================================== */
 
@@ -342,6 +481,12 @@ function createMessageElement(
             "ai-message"
         );
 
+        if (messageData.error) {
+            message.classList.add(
+                "error-message"
+            );
+        }
+
     }
 
 /* =================================================
@@ -371,8 +516,13 @@ if (
         messageData.emotion.trim() !== ""
     ) {
         const chip = document.createElement("span");
+        const chipColor = emotionColor(messageData.emotion);
+
         chip.classList.add("ai-emotion");
         chip.textContent = emotionLabel(messageData.emotion);
+        chip.style.color = chipColor;
+        chip.style.borderColor = hexToRgba(chipColor, 0.36);
+        chip.style.background = hexToRgba(chipColor, 0.13);
         message.appendChild(chip);
     }
 
@@ -423,6 +573,39 @@ if (
             text
         );
 
+    }
+
+    /* =================================================
+       COPY REPLY
+       ================================================= */
+
+    if (
+        messageData.type === "ai" &&
+        !messageData.error &&
+        messageData.text &&
+        messageData.text.trim() !== ""
+    ) {
+        const copyBtn = document.createElement("button");
+
+        copyBtn.type = "button";
+        copyBtn.classList.add("msg-copy");
+        copyBtn.textContent = "⧉";
+        copyBtn.title = "Copy reply";
+        copyBtn.setAttribute("aria-label", "Copy reply");
+
+        copyBtn.addEventListener("click", async event => {
+            event.stopPropagation();
+
+            const copied = await copyText(messageData.text);
+
+            showToast(
+                copied
+                    ? "Reply copied ✓"
+                    : "Copy failed"
+            );
+        });
+
+        message.appendChild(copyBtn);
     }
 
     /* =================================================
@@ -507,6 +690,23 @@ function renderChatHistory() {
 
         }
     );
+
+    /* RESTORE THE LATEST MOOD */
+
+    let lastMood = "";
+
+    for (let i = history.length - 1; i >= 0; i--) {
+        if (
+            history[i].type === "ai" &&
+            history[i].emotion
+        ) {
+            lastMood = history[i].emotion;
+            break;
+        }
+    }
+
+    setMood(lastMood);
+
     requestAnimationFrame(() => {
     chatMessages.scrollTop = chatMessages.scrollHeight;
 });
@@ -1054,6 +1254,10 @@ console.log("Reply:", data.reply);
 
             );
 
+            /* LET THE ROOM FEEL HER MOOD */
+
+            setMood(data.emotion || "");
+
         }
 
         /* SCROLL */
@@ -1084,6 +1288,7 @@ catch (error) {
 
     const errorMessage = createMessageElement({
         type: "ai",
+        error: true,
         text: errorText,
         action: "",
         time: getCurrentTime()
@@ -1375,6 +1580,50 @@ if (moreBtn) {
         "click",
         clearCurrentChat
     );
+
+}
+
+/* =====================================================
+   SCROLL TO LATEST
+   ===================================================== */
+
+function updateScrollBottomButton() {
+    if (!chatMessages || !scrollBottomBtn) {
+        return;
+    }
+
+    const distance =
+        chatMessages.scrollHeight -
+        chatMessages.scrollTop -
+        chatMessages.clientHeight;
+
+    scrollBottomBtn.classList.toggle(
+        "show",
+        distance > 220
+    );
+}
+
+if (chatMessages && scrollBottomBtn) {
+
+    chatMessages.addEventListener(
+        "scroll",
+        updateScrollBottomButton,
+        { passive: true }
+    );
+
+    scrollBottomBtn.addEventListener(
+        "click",
+        () => {
+
+            chatMessages.scrollTo({
+                top: chatMessages.scrollHeight,
+                behavior: "smooth"
+            });
+
+        }
+    );
+
+    updateScrollBottomButton();
 
 }
 
