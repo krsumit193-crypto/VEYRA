@@ -449,6 +449,111 @@ async function copyText(text) {
 }
 
 /* =====================================================
+   REGENERATE THE NEWEST REPLY
+   ===================================================== */
+
+function markLastAI() {
+    if (!chatMessages) {
+        return;
+    }
+
+    chatMessages
+        .querySelectorAll(".ai-message.is-last-ai")
+        .forEach(el => el.classList.remove("is-last-ai"));
+
+    const messages =
+        [...chatMessages.querySelectorAll(".message")];
+
+    const last =
+        messages[messages.length - 1];
+
+    if (
+        !last ||
+        !last.classList.contains("ai-message") ||
+        last.classList.contains("error-message")
+    ) {
+        return;
+    }
+
+    const hasUserBefore =
+        messages
+            .slice(0, -1)
+            .some(el => el.classList.contains("user-message"));
+
+    if (hasUserBefore) {
+        last.classList.add("is-last-ai");
+    }
+}
+
+function regenerateLastReply() {
+    if (isWaitingForAI || !currentStoryId) {
+        return;
+    }
+
+    const storyId = currentStoryId;
+    const history = getChatHistory(storyId);
+
+    if (!history.length) {
+        return;
+    }
+
+    const last = history[history.length - 1];
+
+    if (last.type !== "ai") {
+        return;
+    }
+
+    /* Find the user message this reply belongs to. */
+
+    let userIndex = -1;
+
+    for (let i = history.length - 2; i >= 0; i--) {
+        if (history[i].type === "user") {
+            userIndex = i;
+            break;
+        }
+    }
+
+    if (userIndex === -1) {
+        showToast("Pehla message regenerate nahi hota");
+        return;
+    }
+
+    const userMessage = history[userIndex];
+
+    /* Drop the old reply from storage and from the screen. */
+
+    saveChatHistory(
+        storyId,
+        history.slice(0, history.length - 1)
+    );
+
+    const aiElements =
+        [...chatMessages.querySelectorAll(
+            ".ai-message:not(.error-message)"
+        )];
+
+    const oldReply =
+        aiElements[aiElements.length - 1];
+
+    if (oldReply) {
+        oldReply.remove();
+    }
+
+    markLastAI();
+
+    /* Ask the backend again with the same user message. */
+
+    pendingMessage = userMessage.action
+        ? `*${userMessage.action}* ${userMessage.text}`
+        : userMessage.text;
+
+    pendingHistory = history.slice(0, userIndex);
+
+    sendDemoAIResponse();
+}
+
+/* =====================================================
    CREATE MESSAGE ELEMENT
    ===================================================== */
 
@@ -606,6 +711,23 @@ if (
         });
 
         message.appendChild(copyBtn);
+
+        /* REGENERATE (newest reply only, toggled by markLastAI) */
+
+        const regenBtn = document.createElement("button");
+
+        regenBtn.type = "button";
+        regenBtn.classList.add("msg-regen");
+        regenBtn.textContent = "↻";
+        regenBtn.title = "Regenerate reply";
+        regenBtn.setAttribute("aria-label", "Regenerate reply");
+
+        regenBtn.addEventListener("click", event => {
+            event.stopPropagation();
+            regenerateLastReply();
+        });
+
+        message.appendChild(regenBtn);
     }
 
     /* =================================================
@@ -706,6 +828,8 @@ function renderChatHistory() {
     }
 
     setMood(lastMood);
+
+    markLastAI();
 
     requestAnimationFrame(() => {
     chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -1258,6 +1382,8 @@ console.log("Reply:", data.reply);
 
             setMood(data.emotion || "");
 
+            markLastAI();
+
         }
 
         /* SCROLL */
@@ -1307,6 +1433,8 @@ retryButton.addEventListener("click", () => {
 });
 
 chatMessages.appendChild(retryButton);
+
+    markLastAI();
 
     // Error ko conversation history mein save nahi karna.
 

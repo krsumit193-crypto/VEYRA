@@ -1323,6 +1323,60 @@ nav a.active {
     background: rgba(60, 50, 80, 0.95);
 }
 
+/* Regenerate button — only on the newest reply */
+
+.msg-regen {
+    position: absolute;
+    top: 6px;
+    right: 38px;
+
+    width: 26px;
+    height: 26px;
+
+    display: none;
+    place-items: center;
+
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+
+    background: rgba(15, 15, 22, 0.82);
+    color: #cbb6ff;
+
+    font-size: 14px;
+    line-height: 1;
+
+    cursor: pointer;
+
+    opacity: 0;
+    transform: translateY(-2px);
+
+    transition:
+        opacity 0.18s ease,
+        transform 0.18s ease,
+        background 0.18s ease;
+}
+
+.ai-message.is-last-ai .msg-regen {
+    display: grid;
+}
+
+.ai-message.is-last-ai:hover .msg-regen,
+.ai-message.is-last-ai:focus-within .msg-regen {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.msg-regen:hover {
+    background: rgba(60, 50, 80, 0.95);
+}
+
+@media (hover: none) {
+    .ai-message.is-last-ai .msg-regen {
+        opacity: 0.75;
+        transform: none;
+    }
+}
+
 /* Always reachable on touch screens */
 
 @media (hover: none) {
