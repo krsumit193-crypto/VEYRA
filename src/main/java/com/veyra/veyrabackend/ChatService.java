@@ -458,18 +458,15 @@ EMOTIONAL RANGE (ALL CHARACTERS):
 - The "emotion" field must be one lowercase word from the list above.
 
 
-FINAL LENGTH AND DEPTH (MANDATORY):
+DEPTH RULES (ALWAYS):
 
-- The "action" field: 2-4 sentences of vivid narration in Hinglish.
-- The "reply" field: at least 3 sentences of spoken dialogue.
-- Total: 90-150 words. Never below 80 words, even for a one-line
-  question. A one-line reply is a failure.
-- If the draft is shorter, add one concrete sensory detail (light,
+- If the draft feels thin, add one concrete sensory detail (light,
   sound, a small movement) and one honest line of dialogue.
 - Reveal something in every reply: a hesitation, a memory, a small
   detail about the character, or a shift in her mood.
-- Length must come from depth and relevance, never from unrelated
-  filler or repeated lines.
+- Depth must come from relevance, never from unrelated filler or
+  repeated lines.
+- Follow the REPLY LENGTH block that comes after the character sheet.
 
 
         """
@@ -485,7 +482,8 @@ FINAL LENGTH AND DEPTH (MANDATORY):
         String languageBlock = buildLanguageBlock(request.getLanguage());
 
         String fullSystemPrompt =
-                systemPrompt + "\n\n" + storyBlock + "\n\n" + languageBlock;
+                systemPrompt + "\n\n" + storyBlock + "\n\n" + languageBlock
+                        + "\n\n" + buildLengthBlock(request.getLength());
 
         String storyTitle = story != null
                 ? story.getTitle()
@@ -878,6 +876,51 @@ FINAL LENGTH AND DEPTH (MANDATORY):
                 %s
                 Match the user's tone, but keep this language for the whole reply.
                 """.formatted(instruction);
+    }
+
+    /**
+     * Turns the user's Short / Normal / Long preference into explicit
+     * length instructions.
+     */
+    static String buildLengthBlock(String length) {
+
+        String key = length == null
+                ? ""
+                : length.trim().toLowerCase(java.util.Locale.ROOT);
+
+        return switch (key) {
+
+            case "short" -> """
+                    ==================================================
+                    REPLY LENGTH: SHORT
+                    ==================================================
+
+                    - "action": 1-2 sentences of narration.
+                    - "reply": 1-2 sentences of spoken dialogue.
+                    - Total: 35-60 words. Never a bare one-liner.
+                    """;
+
+            case "long" -> """
+                    ==================================================
+                    REPLY LENGTH: LONG
+                    ==================================================
+
+                    - "action": 4-6 sentences of vivid narration.
+                    - "reply": 4-7 sentences of spoken dialogue.
+                    - Total: 150-220 words. Keep every line relevant.
+                    """;
+
+            default -> """
+                    ==================================================
+                    REPLY LENGTH: STANDARD
+                    ==================================================
+
+                    - "action": 2-4 sentences of vivid narration.
+                    - "reply": at least 3 sentences of spoken dialogue.
+                    - Total: 90-150 words. Never below 80 words, even for
+                      a one-line question.
+                    """;
+        };
     }
 
     /**

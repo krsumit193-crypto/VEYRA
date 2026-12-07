@@ -8,6 +8,7 @@ public class ChatRequest {
     private String story;
     private String storyId;
     private String language;
+    private String length;
     private List<ChatMessage> history;
 
     public String getMessage() {
@@ -40,6 +41,14 @@ public class ChatRequest {
 
     public void setLanguage(String language) {
         this.language = language;
+    }
+
+    public String getLength() {
+        return length;
+    }
+
+    public void setLength(String length) {
+        this.length = length;
     }
 
     public List<ChatMessage> getHistory() {

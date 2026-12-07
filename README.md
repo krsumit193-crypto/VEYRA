@@ -22,10 +22,17 @@ It is a single Spring Boot app: the Java backend serves the frontend, exposes th
 - 🌙 One brand-new persona, with its own generated portrait, added automatically every day at 11 PM IST
 - 🌐 English, Hindi & Hinglish replies (language selector in the chat header, remembered across reloads)
 - 🔎 Search across the story catalog by title, hook or genre
+- ⭐ Save stories as bookmarks and filter them from the **Saved** tab
+- 🕘 "Last activity" meta on every story card (message count + time)
 - 😊 Emoji picker
 - ⏱️ Message timestamps and ✓✓ read indicators
 - ⌨️ Typing indicator and retry on failure
 - 💾 Chat history saved per story in `localStorage`
+- 🎚️ Reply length selector (Short / Normal / Long) with matching server prompts
+- 📋 One-tap reply copy + full transcript copy / download as `.txt`
+- 🧹 Clear-chat action tucked into the header menu
+- 🌈 Recent mood trail (last six emotions) beside the header
+- 📝 Auto-growing multiline composer (Enter sends, Shift+Enter adds a line)
 - 📱 Responsive dark UI
 
 ---

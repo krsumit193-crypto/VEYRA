@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=9">
 
 </head>
 
@@ -196,6 +196,39 @@
                 <div class="chat-actions">
 
 
+                    <!-- RECENT MOODS -->
+
+                    <div
+                        id="moodTrail"
+                        class="mood-trail"
+                        title="Recent moods"
+                        aria-hidden="true"
+                    ></div>
+
+
+                    <!-- REPLY LENGTH -->
+
+                    <select
+                        id="lengthSelect"
+                        title="Reply length"
+                        aria-label="Reply length"
+                    >
+
+                        <option value="short">
+                            Short
+                        </option>
+
+                        <option value="normal" selected>
+                            Normal
+                        </option>
+
+                        <option value="long">
+                            Long
+                        </option>
+
+                    </select>
+
+
                     <!-- LANGUAGE -->
 
                     <select id="languageSelect">
@@ -222,9 +255,44 @@
     id="moreBtn"
     class="header-action"
     title="More"
+    aria-haspopup="true"
+    aria-expanded="false"
 >
     ⋮
 </button>
+
+
+                    <!-- CHAT MENU -->
+
+                    <div
+                        id="chatMenu"
+                        class="chat-menu"
+                        hidden
+                    >
+
+                        <button
+                            type="button"
+                            data-action="copy-transcript"
+                        >
+                            📋 Copy transcript
+                        </button>
+
+                        <button
+                            type="button"
+                            data-action="download"
+                        >
+                            ⬇ Download chat (.txt)
+                        </button>
+
+                        <button
+                            type="button"
+                            data-action="clear"
+                            class="danger"
+                        >
+                            🗑 Clear chat
+                        </button>
+
+                    </div>
 
                 </div>
 
@@ -282,12 +350,13 @@
 
                 <!-- MESSAGE -->
 
-                <input
-                    type="text"
+                <textarea
                     id="messageInput"
+                    rows="1"
                     placeholder="Type a message..."
                     maxlength="2000"
-                >
+                    aria-label="Message"
+                ></textarea>
 
 
 
@@ -314,7 +383,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
 
 
 </body>

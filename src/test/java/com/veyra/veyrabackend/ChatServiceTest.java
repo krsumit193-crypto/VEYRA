@@ -288,6 +288,30 @@ class ChatServiceTest {
     }
 
     @Test
+    void buildsShortLengthBlock() {
+        String block = ChatService.buildLengthBlock("short");
+
+        assertTrue(block.contains("REPLY LENGTH: SHORT"));
+        assertTrue(block.contains("35-60"));
+    }
+
+    @Test
+    void buildsLongLengthBlock() {
+        String block = ChatService.buildLengthBlock(" LONG ");
+
+        assertTrue(block.contains("REPLY LENGTH: LONG"));
+        assertTrue(block.contains("150-220"));
+    }
+
+    @Test
+    void defaultsToStandardLengthBlock() {
+        String block = ChatService.buildLengthBlock(null);
+
+        assertTrue(block.contains("REPLY LENGTH: STANDARD"));
+        assertTrue(block.contains("90-150"));
+    }
+
+    @Test
     void flagsGarbledOrEmptyRepliesAsUnusable() {
         assertTrue(ChatService.looksUnusable(""));
         assertTrue(ChatService.looksUnusable("\uFFFD\uFFFD\uFFFD\uFFFD"));

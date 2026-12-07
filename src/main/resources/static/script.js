@@ -83,8 +83,17 @@ const sendBtn =
 const languageSelect =
     document.getElementById("languageSelect");
 
+const lengthSelect =
+    document.getElementById("lengthSelect");
+
 const moreBtn =
     document.getElementById("moreBtn");
+
+const chatMenu =
+    document.getElementById("chatMenu");
+
+const moodTrail =
+    document.getElementById("moodTrail");
 
 /* =====================================================
    CHAT STATE
@@ -274,6 +283,14 @@ function addMessageToHistory(
         history
     );
 
+    /* Keep the story card and header trail in sync. */
+
+    refreshStoryCardMeta(storyId);
+
+    if (storyId === currentStoryId) {
+        renderMoodTrail();
+    }
+
 }
 
 /* =====================================================
@@ -449,8 +466,233 @@ async function copyText(text) {
 }
 
 /* =====================================================
-   REGENERATE THE NEWEST REPLY
+   SAVED STORIES
    ===================================================== */
+
+const SAVED_STORIES_KEY = "veyra_saved_stories";
+
+function getSavedStoryIds() {
+    try {
+        const parsed = JSON.parse(
+            localStorage.getItem(SAVED_STORIES_KEY) || "[]"
+        );
+
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+        return [];
+    }
+}
+
+function isStorySaved(storyId) {
+    return getSavedStoryIds().includes(storyId);
+}
+
+function toggleStorySaved(storyId) {
+    const ids = getSavedStoryIds();
+    const index = ids.indexOf(storyId);
+
+    if (index >= 0) {
+        ids.splice(index, 1);
+    } else {
+        ids.push(storyId);
+    }
+
+    localStorage.setItem(
+        SAVED_STORIES_KEY,
+        JSON.stringify(ids)
+    );
+
+    return index < 0;
+}
+
+/* =====================================================
+   STORY CARD META (last activity)
+   ===================================================== */
+
+function storyMetaText(storyId) {
+    const history = getChatHistory(storyId);
+
+    if (history.length <= 1) {
+        return "";
+    }
+
+    const count =
+        history.filter(item => item.type === "user").length;
+
+    const last = history[history.length - 1];
+    const time = last && last.time ? last.time : "";
+
+    const label =
+        `${count} ${count === 1 ? "message" : "messages"}`;
+
+    return time ? `${label} · last ${time}` : label;
+}
+
+function refreshStoryCardMeta(storyId) {
+    const card = document.querySelector(
+        `.story-card[data-story-id="${storyId}"]`
+    );
+
+    if (!card) {
+        return;
+    }
+
+    const info = card.querySelector(".story-info");
+
+    if (!info) {
+        return;
+    }
+
+    let meta = card.querySelector(".story-meta");
+    const text = storyMetaText(storyId);
+
+    if (!text) {
+        if (meta) {
+            meta.remove();
+        }
+
+        return;
+    }
+
+    if (!meta) {
+        meta = document.createElement("p");
+        meta.className = "story-meta";
+        info.appendChild(meta);
+    }
+
+    meta.textContent = text;
+}
+
+/* =====================================================
+   CHAT TRANSCRIPT
+   ===================================================== */
+
+function buildTranscript(storyId) {
+    const story = storiesData[storyId];
+    const history = getChatHistory(storyId);
+    const title = story ? story.title : "Chat";
+
+    const lines = [
+        `VEYRA — ${title}`,
+        `Exported ${new Date().toLocaleString()}`,
+        "".padEnd(42, "—")
+    ];
+
+    history.forEach(message => {
+        const who =
+            message.type === "user"
+                ? "You"
+                : `Her${message.emotion ? ` (${message.emotion})` : ""}`;
+
+        const time =
+            message.time ? `[${message.time}] ` : "";
+
+        if (message.action && message.action.trim() !== "") {
+            lines.push(`${time}${who} — ${message.action}`);
+        }
+
+        if (message.text && message.text.trim() !== "") {
+            lines.push(`${time}${who}: ${message.text}`);
+        }
+    });
+
+    return lines.join("\n");
+}
+
+function transcriptFileName(storyId) {
+    const story = storiesData[storyId];
+    const slug = (story ? story.title : "chat")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+    const today = new Date()
+        .toISOString()
+        .slice(0, 10);
+
+    return `veyra-${slug || "chat"}-${today}.txt`;
+}
+
+function downloadTranscript() {
+    if (!currentStoryId) {
+        return;
+    }
+
+    const text = buildTranscript(currentStoryId);
+    const blob = new Blob(
+        [text],
+        { type: "text/plain;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = transcriptFileName(currentStoryId);
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+
+/* =====================================================
+   RECENT MOOD TRAIL
+   ===================================================== */
+
+function renderMoodTrail() {
+    if (!moodTrail) {
+        return;
+    }
+
+    moodTrail.innerHTML = "";
+
+    const moods = getChatHistory(currentStoryId)
+        .filter(item => item.type === "ai" && item.emotion)
+        .map(item => item.emotion)
+        .slice(-6);
+
+    moods.forEach(emotion => {
+        const dot = document.createElement("span");
+        const color = emotionColor(emotion);
+
+        dot.style.background = color;
+        dot.style.color = color;
+        dot.title = emotion;
+
+        moodTrail.appendChild(dot);
+    });
+
+    moodTrail.hidden = moods.length === 0;
+}
+
+/* =====================================================
+   COMPOSER AUTO-GROW
+   ===================================================== */
+
+function resizeComposer() {
+    if (!messageInput) {
+        return;
+    }
+
+    messageInput.style.height = "auto";
+    messageInput.style.height =
+        Math.min(messageInput.scrollHeight, 120) + "px";
+
+    /* Keep the newest message clear of a taller composer. */
+
+    if (chatMessages) {
+
+        const extra =
+            Math.max(0, messageInput.offsetHeight - 44);
+
+        chatMessages.style.paddingBottom =
+            `${28 + extra}px`;
+
+    }
+}
+
 
 function markLastAI() {
     if (!chatMessages) {
@@ -831,6 +1073,8 @@ function renderChatHistory() {
 
     markLastAI();
 
+    renderMoodTrail();
+
     requestAnimationFrame(() => {
     chatMessages.scrollTop = chatMessages.scrollHeight;
 });
@@ -965,6 +1209,47 @@ function createStoryCard(story) {
 
     card.appendChild(image);
 
+    /* SAVE / BOOKMARK */
+
+    const saveBtn =
+        document.createElement("button");
+
+    saveBtn.type = "button";
+    saveBtn.className = "story-save";
+    saveBtn.setAttribute("aria-label", "Save story");
+
+    const markSaved = () => {
+        const savedNow = isStorySaved(story.id);
+
+        card.classList.toggle("saved", savedNow);
+        saveBtn.textContent = savedNow ? "★" : "☆";
+        saveBtn.title =
+            savedNow ? "Remove from saved" : "Save story";
+        saveBtn.setAttribute(
+            "aria-pressed",
+            savedNow ? "true" : "false"
+        );
+    };
+
+    markSaved();
+
+    saveBtn.addEventListener("click", event => {
+        event.stopPropagation();
+
+        toggleStorySaved(story.id);
+        markSaved();
+
+        showToast(
+            isStorySaved(story.id)
+                ? "Story saved ★"
+                : "Removed from saved"
+        );
+
+        applyRoute();
+    });
+
+    card.appendChild(saveBtn);
+
     const info =
         document.createElement("div");
 
@@ -1007,6 +1292,16 @@ function createStoryCard(story) {
         story.hook || "";
 
     info.appendChild(hook);
+
+    const metaText = storyMetaText(story.id);
+
+    if (metaText) {
+        const meta = document.createElement("p");
+        meta.className = "story-meta";
+        meta.textContent = metaText;
+        info.appendChild(meta);
+    }
+
     card.appendChild(info);
 
     return card;
@@ -1147,6 +1442,10 @@ if (storySections) {
         "click",
         event => {
 
+            if (event.target.closest(".story-save")) {
+                return;
+            }
+
             const card =
                 event.target.closest(".story-card");
 
@@ -1165,6 +1464,10 @@ if (storySections) {
                 event.key !== "Enter" &&
                 event.key !== " "
             ) {
+                return;
+            }
+
+            if (event.target.closest(".story-save")) {
                 return;
             }
 
@@ -1276,6 +1579,10 @@ if (sendBtn) {
                             languageSelect
                                 ? languageSelect.value
                                 : "hin",
+                        length:
+                            lengthSelect
+                                ? lengthSelect.value
+                                : "normal",
                         history: pendingHistory
                     })
                 }
@@ -1518,6 +1825,8 @@ const userMessage = createMessageElement({
 
     messageInput.value = "";
 
+    resizeComposer();
+
     /* =================================================
        DEMO AI TYPING
        ================================================= */
@@ -1567,6 +1876,21 @@ if (messageInput) {
 
         }
     );
+
+}
+
+/* =====================================================
+   COMPOSER AUTO-GROW
+   ===================================================== */
+
+if (messageInput) {
+
+    messageInput.addEventListener(
+        "input",
+        resizeComposer
+    );
+
+    resizeComposer();
 
 }
 
@@ -1627,6 +1951,37 @@ if (languageSelect) {
             );
 
             applyLanguagePlaceholder();
+
+        }
+    );
+
+}
+
+/* =====================================================
+   REPLY LENGTH
+   ===================================================== */
+
+if (lengthSelect) {
+
+    const savedLength =
+        localStorage.getItem("veyra_reply_length");
+
+    if (
+        savedLength === "short" ||
+        savedLength === "long" ||
+        savedLength === "normal"
+    ) {
+        lengthSelect.value = savedLength;
+    }
+
+    lengthSelect.addEventListener(
+        "change",
+        () => {
+
+            localStorage.setItem(
+                "veyra_reply_length",
+                lengthSelect.value
+            );
 
         }
     );
@@ -1699,15 +2054,121 @@ function clearCurrentChat() {
 }
 
 /* =====================================================
-   MORE BUTTON
+   MORE BUTTON + CHAT MENU
    ===================================================== */
 
-if (moreBtn) {
+if (moreBtn && chatMenu) {
+
+    const setMenuOpen = open => {
+
+        chatMenu.hidden = !open;
+
+        moreBtn.setAttribute(
+            "aria-expanded",
+            open ? "true" : "false"
+        );
+
+    };
 
     moreBtn.addEventListener(
         "click",
-        clearCurrentChat
+        event => {
+
+            event.stopPropagation();
+
+            setMenuOpen(chatMenu.hidden);
+
+        }
     );
+
+    chatMenu.addEventListener(
+        "click",
+        event => {
+
+            const button =
+                event.target.closest("button");
+
+            if (!button) {
+                return;
+            }
+
+            const action = button.dataset.action;
+
+            setMenuOpen(false);
+
+            if (action === "copy-transcript") {
+
+                copyText(buildTranscript(currentStoryId))
+                    .then(copied => {
+
+                        showToast(
+                            copied
+                                ? "Transcript copied ✓"
+                                : "Copy failed"
+                        );
+
+                    });
+
+            }
+
+            else if (action === "download") {
+
+                downloadTranscript();
+                showToast("Chat downloaded ⬇");
+
+            }
+
+            else if (action === "clear") {
+
+                clearCurrentChat();
+
+            }
+
+        }
+    );
+
+    document.addEventListener(
+        "click",
+        event => {
+
+            if (chatMenu.hidden) {
+                return;
+            }
+
+            if (
+                chatMenu.contains(event.target) ||
+                moreBtn.contains(event.target)
+            ) {
+                return;
+            }
+
+            setMenuOpen(false);
+
+        }
+    );
+
+    document.addEventListener(
+        "keydown",
+        event => {
+
+            if (
+                event.key === "Escape" &&
+                !chatMenu.hidden
+            ) {
+                setMenuOpen(false);
+            }
+
+        }
+    );
+
+    if (backBtn) {
+
+        backBtn.addEventListener(
+            "click",
+            () => setMenuOpen(false)
+        );
+
+    }
 
 }
 
@@ -1811,6 +2272,8 @@ if (emojiBtn && messageInput) {
 
                 messageInput.focus();
 
+                resizeComposer();
+
             }
         );
 
@@ -1912,7 +2375,7 @@ function buildSectionTabs() {
         return;
     }
 
-    ["All"].concat(SECTION_ORDER).forEach(name => {
+    ["All", "Saved"].concat(SECTION_ORDER).forEach(name => {
 
         const button =
             document.createElement("button");
@@ -1971,6 +2434,8 @@ function applyStoryFilters(selected) {
         ? storySearch.value.trim().toLowerCase()
         : "";
 
+    const savedOnly = selected === "Saved";
+
     let visibleCards = 0;
 
     document
@@ -1987,7 +2452,9 @@ function applyStoryFilters(selected) {
                         storiesData[card.dataset.storyId] || {};
 
                     const matches =
-                        matchesStorySearch(story, query);
+                        matchesStorySearch(story, query) &&
+                        (!savedOnly ||
+                            isStorySaved(card.dataset.storyId));
 
                     card.style.display =
                         matches ? "" : "none";
@@ -2000,6 +2467,7 @@ function applyStoryFilters(selected) {
 
             const sectionMatches =
                 selected === "All" ||
+                savedOnly ||
                 block.dataset.section === selected;
 
             const show =
@@ -2016,10 +2484,17 @@ function applyStoryFilters(selected) {
 
     if (storySearchEmpty) {
 
+        const showEmpty =
+            visibleCards === 0 &&
+            (query !== "" || savedOnly);
+
         storySearchEmpty.style.display =
-            query && visibleCards === 0
-                ? "block"
-                : "none";
+            showEmpty ? "block" : "none";
+
+        storySearchEmpty.textContent =
+            savedOnly
+                ? "Abhi koi story saved nahi hai. Kisi card ke corner pe ☆ dabao."
+                : "Koi story nahi mili. Kuch aur try karo.";
 
     }
 
@@ -2056,7 +2531,9 @@ function applyRoute() {
 
         const selected =
             route.section &&
-            SECTION_ORDER.includes(route.section)
+            ["All", "Saved"]
+                .concat(SECTION_ORDER)
+                .includes(route.section)
                 ? route.section
                 : "All";
 
