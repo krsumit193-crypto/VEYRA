@@ -32,7 +32,13 @@ It is a single Spring Boot app: the Java backend serves the frontend, exposes th
 - 📋 One-tap reply copy + full transcript copy / download as `.txt`
 - 🧹 Clear-chat action tucked into the header menu
 - 🌈 Recent mood trail (last six emotions) beside the header
-- 📝 Auto-growing multiline composer (Enter sends, Shift+Enter adds a line)
+- 🧵 Auto-growing multiline composer (Enter sends, Shift+Enter adds a line)
+- 🔎 In-chat search with `Ctrl+F`, match counter and previous/next jumping
+- 💬 Follow-up suggestion chips after every reply, for one-tap continuation
+- ❤️ Per-message emoji reactions, saved together with the conversation
+- ⌨️ Typewriter reveal for new replies (skipped when reduced motion is on)
+- 🗨️ Double-click any message to quote it straight into the composer
+- 🧠 Human-texture prompt: reactions before answers, casual Hinglish, no AI-speak, anti-repetition rules
 - 📱 Responsive dark UI
 
 ---

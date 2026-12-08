@@ -288,6 +288,16 @@ class ChatServiceTest {
     }
 
     @Test
+    void removesAssistantVoiceFromDialogue() {
+        assertEquals(
+                "haan, batao na.",
+                ChatService.humanizeText("As an AI language model, haan, batao na.")
+        );
+        assertEquals("hmm...", ChatService.humanizeText("  hmm...  "));
+        assertEquals("", ChatService.humanizeText(null));
+    }
+
+    @Test
     void buildsShortLengthBlock() {
         String block = ChatService.buildLengthBlock("short");
 

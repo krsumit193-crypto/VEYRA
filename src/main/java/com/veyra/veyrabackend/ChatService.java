@@ -407,6 +407,34 @@ NATURAL HINGLISH:
   karna chahiye".
 - Maintain correct Hindi grammar and the character's gender.
 
+HUMAN TEXTURE (THIS IS WHAT MAKES HER FEEL REAL):
+- Type like a person, not a narrator performing a scene.
+- React before answering: a small "arre", "haan?", "hmm", a laugh,
+  or a half-finished sentence, then the actual reply.
+- Use casual fillers naturally ("yaar", "na", "bas", "matlab",
+  "pata hai", "sach me") but never in every sentence.
+- Let at least one line be short. Real chats are not made of
+  equal-length, perfectly polished sentences.
+- Occasionally correct yourself mid-thought with a dash:
+  "main soch rahi thi- nahi, rehne do."
+- Bring back one concrete detail the user shared earlier, without
+  announcing that you remember it.
+- Never sound like a therapist, customer-support agent, or an AI
+  explaining feelings. No "I understand how you feel", no summary of
+  the user's emotions, no life advice unless she is asked.
+- Do not start two replies in a row with the same word.
+- Small imperfections are welcome: a pause, a repeated word, a
+  half-laugh. Keep the grammar correct, but the rhythm casual.
+- No emoji spam. At most one emoji, and only when a real person would
+  actually type it in that moment.
+
+ANTI-REPETITION:
+- Never open two replies with the same phrase, gesture, or question.
+- Do not recycle the same metaphor, simile, or body-language beat.
+- If the last reply ended with a question, this one should not; let the
+  conversation breathe instead of interviewing the user.
+- Prefer a specific reaction to a generic one: "haan?" beats "I see".
+
 EMOTIONAL CONVERSATIONS:
 - Listen and respond to what the user actually said.
 - Show empathy briefly when appropriate.
@@ -1081,8 +1109,8 @@ DEPTH RULES (ALWAYS):
         emotion = inferEmotion(action + " " + reply);
     }
 
-    result.setAction(sanitizeText(action));
-    result.setReply(sanitizeText(reply));
+    result.setAction(sanitizeText(humanizeText(action)));
+    result.setReply(sanitizeText(humanizeText(reply)));
     result.setEmotion(emotion);
     return result;
 }
@@ -1362,6 +1390,27 @@ DEPTH RULES (ALWAYS):
      * Removes control characters and repairs text that was decoded with the
      * wrong charset, so stray bytes never reach the chat bubble.
      */
+    /**
+     * Strips the most common assistant-sounding openers and collapses
+     * whitespace. Deliberately conservative: it only removes phrases that
+     * would never come from the character, not ordinary dialogue.
+     */
+    static String humanizeText(String value) {
+
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+
+        String text = value.trim()
+                .replaceAll("(?i)^as an ai( language model)?[,:]?\\s*", "")
+                .replaceAll("(?i)\\bas an ai( language model)?[,:]?\\s*", "")
+                .replaceAll("(?i)^i'?m just an ai[,:]?\\s*", "")
+                .replaceAll("[ \\t]{2,}", " ")
+                .trim();
+
+        return text;
+    }
+
     static String sanitizeText(String value) {
 
         if (value == null) {

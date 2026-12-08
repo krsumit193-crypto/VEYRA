@@ -95,6 +95,30 @@ const chatMenu =
 const moodTrail =
     document.getElementById("moodTrail");
 
+const chatSearchBtn =
+    document.getElementById("chatSearchBtn");
+
+const chatSearchBar =
+    document.getElementById("chatSearchBar");
+
+const chatSearchInput =
+    document.getElementById("chatSearchInput");
+
+const chatSearchCount =
+    document.getElementById("chatSearchCount");
+
+const chatSearchPrev =
+    document.getElementById("chatSearchPrev");
+
+const chatSearchNext =
+    document.getElementById("chatSearchNext");
+
+const chatSearchClose =
+    document.getElementById("chatSearchClose");
+
+const suggestionChips =
+    document.getElementById("suggestionChips");
+
 /* =====================================================
    CHAT STATE
    ===================================================== */
@@ -242,6 +266,10 @@ function getCurrentTime() {
    ADD MESSAGE TO HISTORY
    ===================================================== */
 
+function newMessageId() {
+    return "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
 function addMessageToHistory(
     type,
     text,
@@ -260,6 +288,9 @@ function addMessageToHistory(
         );
 
     history.push({
+
+        id:
+            newMessageId(),
 
         type:
             type,
@@ -810,6 +841,11 @@ function createMessageElement(
         "message"
     );
 
+    if (messageData.id) {
+        message.dataset.msgId =
+            messageData.id;
+    }
+
     /* MESSAGE TYPE */
 
     if (
@@ -973,6 +1009,79 @@ if (
     }
 
     /* =================================================
+       REACTIONS
+       ================================================= */
+
+    if (
+        messageData.id &&
+        !messageData.error
+    ) {
+        const reactBtn = document.createElement("button");
+
+        reactBtn.type = "button";
+        reactBtn.classList.add("msg-react");
+        reactBtn.textContent = "\u263A";
+        reactBtn.title = "React to this message";
+        reactBtn.setAttribute(
+            "aria-label",
+            "React to this message"
+        );
+
+        const pop = document.createElement("div");
+
+        pop.className = "reaction-pop";
+        pop.hidden = true;
+
+        MESSAGE_REACTIONS.forEach(reaction => {
+
+            const option = document.createElement("button");
+
+            option.type = "button";
+            option.textContent = reaction;
+            option.setAttribute(
+                "aria-label",
+                "React with " + reaction
+            );
+
+            option.addEventListener("click", event => {
+
+                event.stopPropagation();
+
+                const current = messageData.reaction || "";
+                const next = current === reaction ? "" : reaction;
+
+                messageData.reaction = next;
+
+                setMessageReaction(messageData.id, next);
+                paintReaction(message, next);
+
+                closeReactionPops();
+
+            });
+
+            pop.appendChild(option);
+
+        });
+
+        reactBtn.addEventListener("click", event => {
+
+            event.stopPropagation();
+
+            const wasHidden = pop.hidden;
+
+            closeReactionPops();
+
+            pop.hidden = !wasHidden;
+
+        });
+
+        message.appendChild(reactBtn);
+        message.appendChild(pop);
+
+        paintReaction(message, messageData.reaction || "");
+    }
+
+    /* =================================================
        TIMESTAMP
        ================================================= */
 
@@ -1017,6 +1126,10 @@ function renderChatHistory() {
 
     chatMessages.innerHTML = "";
 
+    /* The old nodes are gone, so drop the stale search marks. */
+
+    clearSearchMarks();
+
     /* DATE */
 
     const date =
@@ -1039,6 +1152,24 @@ function renderChatHistory() {
         getChatHistory(
             currentStoryId
         );
+
+    /* Older conversations predate message ids: give them one so that
+       reactions and quotes keep working. */
+
+    let idsAdded = false;
+
+    history.forEach(messageData => {
+
+        if (!messageData.id) {
+            messageData.id = newMessageId();
+            idsAdded = true;
+        }
+
+    });
+
+    if (idsAdded) {
+        saveChatHistory(currentStoryId, history);
+    }
 
     history.forEach(
         messageData => {
@@ -1333,6 +1464,12 @@ function openStory(storyId) {
     currentStoryId =
         storyId;
 
+    /* RESET PER-CHAT UI */
+
+    closeChatSearch();
+    clearSuggestions();
+    closeReactionPops();
+
     /* CHARACTER NAME */
 
     chatHeader.textContent =
@@ -1496,6 +1633,10 @@ if (backBtn) {
 
             chatScreen.style.display =
                 "none";
+
+            closeChatSearch();
+            clearSuggestions();
+            closeReactionPops();
 
         }
     );
@@ -1691,6 +1832,22 @@ console.log("Reply:", data.reply);
 
             markLastAI();
 
+            clearSuggestions();
+
+            /* REVEAL THE REPLY LIKE A PERSON TYPING IT */
+
+            typeOutMessage(
+                aiMessage.querySelector(".message-text"),
+                data.reply || "",
+                () => {
+
+                    if (currentStoryId === storyId) {
+                        renderSuggestions(data.emotion || "");
+                    }
+
+                }
+            );
+
         }
 
         /* SCROLL */
@@ -1710,6 +1867,8 @@ catch (error) {
     }
 
     console.error("VEYRA AI Error:", error);
+
+    clearSuggestions();
 
     let errorText =
         "Hmm... connection thoda slow hai. Ek baar phir try karo 👀";
@@ -1785,6 +1944,8 @@ function sendMessage() {
     if (messageText === "") {
         return;
     }
+
+    clearSuggestions();
 
     /* =================================================
        USER MESSAGE
@@ -2050,6 +2211,8 @@ function clearCurrentChat() {
     /* RENDER */
 
     renderChatHistory();
+
+    clearSuggestions();
 
 }
 
@@ -2562,6 +2725,516 @@ if (storySearch) {
 
 buildSectionTabs();
 applyRoute();
+
+/* =====================================================
+   VEYRA — MESSAGE REACTIONS
+   ===================================================== */
+
+const MESSAGE_REACTIONS = [
+    "\u2764\uFE0F",
+    "\uD83D\uDE02",
+    "\uD83D\uDE2E",
+    "\uD83D\uDE22",
+    "\uD83D\uDC4D",
+    "\uD83D\uDD25"
+];
+
+function setMessageReaction(messageId, reaction) {
+
+    if (!messageId || !currentStoryId) {
+        return;
+    }
+
+    const history = getChatHistory(currentStoryId);
+    const index = history.findIndex(item => item.id === messageId);
+
+    if (index === -1) {
+        return;
+    }
+
+    if (reaction) {
+        history[index].reaction = reaction;
+    } else {
+        delete history[index].reaction;
+    }
+
+    saveChatHistory(currentStoryId, history);
+
+}
+
+function paintReaction(messageEl, reaction) {
+
+    if (!messageEl) {
+        return;
+    }
+
+    const previous = messageEl.querySelector(".message-reaction");
+
+    if (previous) {
+        previous.remove();
+    }
+
+    if (!reaction) {
+        return;
+    }
+
+    const badge = document.createElement("button");
+
+    badge.type = "button";
+    badge.className = "message-reaction";
+    badge.textContent = reaction;
+    badge.title = "Remove reaction";
+    badge.setAttribute("aria-label", "Remove reaction");
+
+    badge.addEventListener("click", event => {
+
+        event.stopPropagation();
+
+        setMessageReaction(messageEl.dataset.msgId, "");
+        paintReaction(messageEl, "");
+
+    });
+
+    messageEl.appendChild(badge);
+
+}
+
+function closeReactionPops() {
+
+    document
+        .querySelectorAll(".reaction-pop")
+        .forEach(pop => {
+            pop.hidden = true;
+        });
+
+}
+
+document.addEventListener("click", () => closeReactionPops());
+
+/* =====================================================
+   VEYRA — IN-CHAT SEARCH
+   ===================================================== */
+
+let chatSearchHits = [];
+let chatSearchIndex = -1;
+
+function clearSearchMarks() {
+
+    if (chatMessages) {
+        chatMessages
+            .querySelectorAll(".search-hit, .search-hit-active")
+            .forEach(el => el.classList.remove(
+                "search-hit",
+                "search-hit-active"
+            ));
+    }
+
+    chatSearchHits = [];
+    chatSearchIndex = -1;
+
+    if (chatSearchCount) {
+        chatSearchCount.textContent = "0/0";
+    }
+
+}
+
+function focusSearchHit(index) {
+
+    if (!chatSearchHits.length) {
+        return;
+    }
+
+    chatSearchHits.forEach(el => el.classList.remove("search-hit-active"));
+
+    chatSearchIndex =
+        (index + chatSearchHits.length) % chatSearchHits.length;
+
+    const hit = chatSearchHits[chatSearchIndex];
+
+    hit.classList.add("search-hit-active");
+    hit.scrollIntoView({ block: "center", behavior: "smooth" });
+
+    if (chatSearchCount) {
+        chatSearchCount.textContent =
+            `${chatSearchIndex + 1}/${chatSearchHits.length}`;
+    }
+
+}
+
+function runChatSearch() {
+
+    if (!chatMessages || !chatSearchInput) {
+        return;
+    }
+
+    clearSearchMarks();
+
+    const query = chatSearchInput.value.trim().toLowerCase();
+
+    if (!query) {
+        return;
+    }
+
+    chatSearchHits = [...chatMessages.querySelectorAll(".message")]
+        .filter(el => !el.classList.contains("error-message"))
+        .filter(el =>
+            (el.textContent || "").toLowerCase().includes(query)
+        );
+
+    chatSearchHits.forEach(el => el.classList.add("search-hit"));
+
+    if (!chatSearchHits.length) {
+        return;
+    }
+
+    focusSearchHit(0);
+
+}
+
+function stepChatSearch(direction) {
+
+    if (!chatSearchHits.length) {
+        runChatSearch();
+        return;
+    }
+
+    focusSearchHit(chatSearchIndex + direction);
+
+}
+
+function openChatSearch() {
+
+    if (!chatSearchBar) {
+        return;
+    }
+
+    chatSearchBar.hidden = false;
+
+    if (chatSearchInput) {
+        chatSearchInput.focus();
+        chatSearchInput.select();
+    }
+
+    runChatSearch();
+
+}
+
+function closeChatSearch() {
+
+    if (chatSearchBar) {
+        chatSearchBar.hidden = true;
+    }
+
+    clearSearchMarks();
+
+}
+
+if (chatSearchBtn) {
+    chatSearchBtn.addEventListener("click", () => {
+
+        if (chatSearchBar && !chatSearchBar.hidden) {
+            closeChatSearch();
+        } else {
+            openChatSearch();
+        }
+
+    });
+}
+
+if (chatSearchClose) {
+    chatSearchClose.addEventListener("click", closeChatSearch);
+}
+
+if (chatSearchNext) {
+    chatSearchNext.addEventListener("click", () => stepChatSearch(1));
+}
+
+if (chatSearchPrev) {
+    chatSearchPrev.addEventListener("click", () => stepChatSearch(-1));
+}
+
+if (chatSearchInput) {
+
+    chatSearchInput.addEventListener("input", runChatSearch);
+
+    chatSearchInput.addEventListener("keydown", event => {
+
+        if (event.key === "Enter") {
+
+            event.preventDefault();
+            stepChatSearch(event.shiftKey ? -1 : 1);
+
+        } else if (event.key === "Escape") {
+
+            event.preventDefault();
+            closeChatSearch();
+
+        }
+
+    });
+
+}
+
+document.addEventListener("keydown", event => {
+
+    if (!(event.ctrlKey || event.metaKey)) {
+        return;
+    }
+
+    if (event.key.toLowerCase() !== "f") {
+        return;
+    }
+
+    if (!chatScreen || chatScreen.style.display === "none") {
+        return;
+    }
+
+    event.preventDefault();
+    openChatSearch();
+
+});
+
+/* =====================================================
+   VEYRA — FOLLOW-UP SUGGESTIONS
+   ===================================================== */
+
+const SUGGESTION_SETS = {
+
+    soft: [
+        "Kya hua? mujhe batao na...",
+        "Tum theek ho?",
+        "Achha... chhodo, baad me batao",
+        "Paas aao na, baat karo"
+    ],
+
+    playful: [
+        "Achha? phir kya hua?",
+        "Tumhe sharam bhi nahi aati \uD83D\uDE0F",
+        "Hmm... aur bolo",
+        "Sach me? mujhe yakeen nahi"
+    ],
+
+    warm: [
+        "Aur sunao na",
+        "Tumhari yaad aayi thi aaj",
+        "Sach me? yeh achha laga",
+        "Phir kya kiya tumne?"
+    ],
+
+    neutral: [
+        "Phir kya hua?",
+        "Sach me? aage batao",
+        "Abhi kya kar rahe ho?",
+        "Achha, phir?"
+    ]
+
+};
+
+const SOFT_EMOTIONS = [
+    "sad", "hurt", "lonely", "guilty", "worried",
+    "nervous", "embarrassed", "shy"
+];
+
+const PLAYFUL_EMOTIONS = [
+    "playful", "teasing", "jealous", "annoyed", "angry"
+];
+
+const WARM_EMOTIONS = [
+    "warm", "affectionate", "happy", "excited",
+    "hopeful", "proud", "calm", "surprised", "curious"
+];
+
+function suggestionSetFor(emotion) {
+
+    const key = String(emotion || "").toLowerCase().trim();
+
+    if (SOFT_EMOTIONS.includes(key)) {
+        return SUGGESTION_SETS.soft;
+    }
+
+    if (PLAYFUL_EMOTIONS.includes(key)) {
+        return SUGGESTION_SETS.playful;
+    }
+
+    if (WARM_EMOTIONS.includes(key)) {
+        return SUGGESTION_SETS.warm;
+    }
+
+    return SUGGESTION_SETS.neutral;
+
+}
+
+function clearSuggestions() {
+
+    if (!suggestionChips) {
+        return;
+    }
+
+    suggestionChips.innerHTML = "";
+    suggestionChips.hidden = true;
+
+}
+
+function renderSuggestions(emotion) {
+
+    if (!suggestionChips) {
+        return;
+    }
+
+    clearSuggestions();
+
+    const set = suggestionSetFor(emotion);
+    const offset = getChatHistory(currentStoryId).length % set.length;
+
+    [0, 1, 2].forEach(step => {
+
+        const text = set[(offset + step) % set.length];
+
+        const chip = document.createElement("button");
+
+        chip.type = "button";
+        chip.className = "suggestion-chip";
+        chip.textContent = text;
+
+        chip.addEventListener("click", () => {
+
+            if (isWaitingForAI || !messageInput) {
+                return;
+            }
+
+            messageInput.value = text;
+            messageInput.focus();
+            resizeComposer();
+
+            clearSuggestions();
+            sendMessage();
+
+        });
+
+        suggestionChips.appendChild(chip);
+
+    });
+
+    suggestionChips.hidden = false;
+
+}
+
+/* =====================================================
+   VEYRA — TYPEWRITER REVEAL
+   ===================================================== */
+
+function typeOutMessage(textEl, fullText, onDone) {
+
+    if (!textEl) {
+
+        if (onDone) {
+            onDone();
+        }
+
+        return;
+
+    }
+
+    const reduceMotion =
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduceMotion || !fullText) {
+
+        textEl.textContent = fullText || "";
+
+        if (onDone) {
+            onDone();
+        }
+
+        return;
+
+    }
+
+    const chars = Array.from(fullText);
+    const chunk = Math.max(1, Math.ceil(chars.length / 70));
+
+    let shown = 0;
+
+    textEl.textContent = "";
+    textEl.classList.add("is-typing");
+
+    const step = () => {
+
+        shown = Math.min(chars.length, shown + chunk);
+        textEl.textContent = chars.slice(0, shown).join("");
+
+        if (chatMessages) {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        if (shown < chars.length) {
+            requestAnimationFrame(step);
+        } else {
+            textEl.classList.remove("is-typing");
+
+            if (onDone) {
+                onDone();
+            }
+        }
+
+    };
+
+    requestAnimationFrame(step);
+
+}
+
+/* =====================================================
+   VEYRA — QUOTE A MESSAGE (DOUBLE-CLICK)
+   ===================================================== */
+
+const QUOTE_LIMIT = 90;
+
+function quoteMessageElement(messageEl) {
+
+    if (!messageInput || !messageEl) {
+        return;
+    }
+
+    const textEl = messageEl.querySelector(".message-text");
+    const raw = (textEl ? textEl.textContent : "").trim();
+
+    if (!raw) {
+        return;
+    }
+
+    const snippet = raw.length > QUOTE_LIMIT
+        ? raw.slice(0, QUOTE_LIMIT).trimEnd() + "\u2026"
+        : raw;
+
+    messageInput.value = `"${snippet}" \u2014 `;
+    messageInput.focus();
+
+    const end = messageInput.value.length;
+    messageInput.setSelectionRange(end, end);
+
+    resizeComposer();
+    showToast("Quote added \u2014 edit aur bhejo");
+
+}
+
+if (chatMessages) {
+
+    chatMessages.addEventListener("dblclick", event => {
+
+        if (event.target.closest("button, a, input, select")) {
+            return;
+        }
+
+        const messageEl = event.target.closest(".message");
+
+        if (messageEl) {
+            quoteMessageElement(messageEl);
+        }
+
+    });
+
+}
 
 /* =====================================================
    INIT

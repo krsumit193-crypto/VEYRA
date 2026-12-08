@@ -1719,3 +1719,329 @@ nav a.active {
         height: 30px;
     }
 }
+
+/* =====================================================
+   VEYRA - IN-CHAT SEARCH
+   ===================================================== */
+
+.chat-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 9px 14px;
+
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+    background: rgba(18, 18, 26, 0.94);
+
+    backdrop-filter: blur(10px);
+}
+
+.chat-search[hidden] {
+    display: none;
+}
+
+.chat-search input {
+    flex: 1;
+    min-width: 0;
+
+    height: 34px;
+
+    padding: 0 12px;
+
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+
+    background: #15151d;
+    color: #fff;
+
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.chat-search input:focus {
+    outline: none;
+    border-color: var(--mood-color, #e19ae8);
+}
+
+.chat-search-count {
+    min-width: 44px;
+
+    color: #b7b7c6;
+
+    font-size: 12px;
+    text-align: center;
+}
+
+.chat-search-nav {
+    width: 30px;
+    height: 30px;
+
+    display: grid;
+    place-items: center;
+
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+
+    background: transparent;
+    color: #e9e9f0;
+
+    font-size: 13px;
+
+    cursor: pointer;
+}
+
+.chat-search-nav:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.message.search-hit {
+    box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.35);
+}
+
+.message.search-hit-active {
+    box-shadow:
+        0 0 0 2px rgba(255, 209, 102, 0.9),
+        0 0 26px rgba(255, 209, 102, 0.28);
+}
+
+/* =====================================================
+   VEYRA - FOLLOW-UP SUGGESTIONS
+   ===================================================== */
+
+.suggestion-chips {
+    display: flex;
+    gap: 8px;
+
+    padding: 10px 16px 0;
+
+    overflow-x: auto;
+
+    scrollbar-width: none;
+}
+
+.suggestion-chips[hidden] {
+    display: none;
+}
+
+.suggestion-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.suggestion-chip {
+    flex-shrink: 0;
+
+    max-width: 240px;
+
+    padding: 8px 13px;
+
+    border: 1px solid rgba(225, 154, 232, 0.34);
+    border-radius: 999px;
+
+    background: rgba(225, 154, 232, 0.1);
+    color: #f4dff6;
+
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    cursor: pointer;
+
+    transition:
+        background 0.16s ease,
+        border-color 0.16s ease,
+        transform 0.16s ease;
+}
+
+.suggestion-chip:hover {
+    background: rgba(225, 154, 232, 0.18);
+    border-color: rgba(225, 154, 232, 0.6);
+    transform: translateY(-1px);
+}
+
+/* =====================================================
+   VEYRA - MESSAGE REACTIONS
+   ===================================================== */
+
+.msg-react {
+    position: absolute;
+    top: 8px;
+    right: 70px;
+
+    width: 24px;
+    height: 24px;
+
+    display: grid;
+    place-items: center;
+
+    border: none;
+    border-radius: 50%;
+
+    background: rgba(0, 0, 0, 0.24);
+    color: #cfcfda;
+
+    font-size: 13px;
+    line-height: 1;
+
+    opacity: 0;
+
+    cursor: pointer;
+
+    transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.message:hover .msg-react,
+.msg-react:focus-visible {
+    opacity: 1;
+}
+
+.msg-react:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.user-message .msg-react {
+    right: 6px;
+}
+
+@media (hover: none) {
+    .msg-react {
+        opacity: 0.7;
+    }
+}
+
+.reaction-pop[hidden] {
+    display: none;
+}
+
+.reaction-pop {
+    position: absolute;
+    top: 32px;
+    right: 70px;
+
+    z-index: 40;
+
+    display: flex;
+    gap: 2px;
+
+    padding: 5px;
+
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+
+    background: #1b1b24;
+
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.reaction-pop button {
+    width: 30px;
+    height: 30px;
+
+    border: none;
+    border-radius: 50%;
+
+    background: transparent;
+
+    font-size: 16px;
+    line-height: 1;
+
+    cursor: pointer;
+
+    transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.reaction-pop button:hover {
+    background: rgba(255, 255, 255, 0.1);
+    transform: scale(1.15);
+}
+
+.message-reaction {
+    position: absolute;
+    right: 10px;
+    bottom: -10px;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+
+    padding: 2px 7px;
+
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+
+    background: #22222c;
+
+    font-size: 13px;
+    line-height: 1.2;
+
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+
+    cursor: pointer;
+}
+
+.user-message .message-reaction {
+    right: auto;
+    left: 10px;
+}
+
+.user-message .reaction-pop {
+    right: 6px;
+}
+
+/* =====================================================
+   VEYRA - TYPEWRITER
+   ===================================================== */
+
+.message-text.is-typing::after {
+    content: "▍";
+
+    margin-left: 1px;
+
+    color: var(--mood-color, #e19ae8);
+
+    animation: veyraCaret 0.9s steps(2, start) infinite;
+}
+
+@keyframes veyraCaret {
+    50% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .message-text.is-typing::after {
+        animation: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .suggestion-chips {
+        padding: 8px 12px 0;
+    }
+
+    .chat-search {
+        padding: 8px 10px;
+    }
+
+    .chat-search-count {
+        min-width: 34px;
+    }
+
+    .msg-react {
+        right: 62px;
+    }
+
+    .reaction-pop {
+        right: 62px;
+    }
+
+    .user-message .msg-react,
+    .user-message .reaction-pop {
+        right: 6px;
+    }
+}
