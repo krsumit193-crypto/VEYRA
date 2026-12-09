@@ -38,6 +38,11 @@ It is a single Spring Boot app: the Java backend serves the frontend, exposes th
 - ❤️ Per-message emoji reactions, saved together with the conversation
 - ⌨️ Typewriter reveal for new replies (skipped when reduced motion is on)
 - 🗨️ Double-click any message to quote it straight into the composer
+- 🎙️ Voice input via the Web Speech API (mic button, live transcript, graceful fallback)
+- 🔊 Read-aloud for any reply with `SpeechSynthesis`, tap again to stop
+- 📌 Pin messages to story memory, and she keeps those details in later replies
+- 🎛️ Tone picker (Flirty / Playful / Soft / Bold / Moody) that shapes the next reply
+- 🧾 One-tap story recap: message counts, top moods, last lines and pinned memory
 - 🧠 Human-texture prompt: reactions before answers, casual Hinglish, no AI-speak, anti-repetition rules
 - 📱 Responsive dark UI
 
@@ -177,11 +182,19 @@ Regenerates portraits for every story that still uses a bundled placeholder. Sam
   "message": "kya kar rahi ho?",
   "storyId": "story1",
   "language": "hin",
+  "length": "normal",
+  "tone": "flirty",
+  "memories": [
+    "Uska favourite song 'Tum Hi Ho' hai."
+  ],
   "history": [
     { "type": "ai", "text": "finally tumne mujhe notice kia.", "action": "" }
   ]
 }
 ```
+
+`tone` accepts `auto` (default), `flirty`, `playful`, `soft`, `bold` or `moody`.
+`memories` is an optional list of pinned message snippets (max 8 are used), which are added to the system prompt as canon.
 
 Response:
 

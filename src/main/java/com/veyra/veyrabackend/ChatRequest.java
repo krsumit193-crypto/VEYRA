@@ -9,6 +9,8 @@ public class ChatRequest {
     private String storyId;
     private String language;
     private String length;
+    private String tone;
+    private List<String> memories;
     private List<ChatMessage> history;
 
     public String getMessage() {
@@ -49,6 +51,22 @@ public class ChatRequest {
 
     public void setLength(String length) {
         this.length = length;
+    }
+
+    public String getTone() {
+        return tone;
+    }
+
+    public void setTone(String tone) {
+        this.tone = tone;
+    }
+
+    public List<String> getMemories() {
+        return memories;
+    }
+
+    public void setMemories(List<String> memories) {
+        this.memories = memories;
     }
 
     public List<ChatMessage> getHistory() {

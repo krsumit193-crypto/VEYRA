@@ -322,6 +322,57 @@ class ChatServiceTest {
     }
 
     @Test
+    void buildsToneBlocks() {
+        assertTrue(ChatService.buildToneBlock("flirty").contains("flirtatious"));
+        assertTrue(ChatService.buildToneBlock(" SOFT ").contains("soft and tender"));
+        assertTrue(ChatService.buildToneBlock("bold").contains("bold and direct"));
+        assertTrue(ChatService.buildToneBlock("moody").contains("quiet and moody"));
+        assertTrue(ChatService.buildToneBlock("playful").contains("playful"));
+    }
+
+    @Test
+    void autoToneKeepsHerInTheMoment() {
+        String block = ChatService.buildToneBlock("auto");
+
+        assertTrue(block.contains("12. TONE"));
+        assertTrue(block.contains("match the user's energy"));
+    }
+
+    @Test
+    void buildsMemoryBlockFromPinnedMessages() {
+        String block = ChatService.buildMemoryBlock(
+                List.of(
+                        "Uska favourite song 'Tum Hi Ho' hai.",
+                        "  ",
+                        "*Woh sir khujata hai* Main Saturday ko free hoon."
+                )
+        );
+
+        assertTrue(block.contains("13. PINNED MEMORY"));
+        assertTrue(block.contains("Tum Hi Ho"));
+        assertTrue(block.contains("Saturday"));
+    }
+
+    @Test
+    void skipsMemoryBlockWhenNothingIsPinned() {
+        assertEquals("", ChatService.buildMemoryBlock(null));
+        assertEquals("", ChatService.buildMemoryBlock(List.of()));
+        assertEquals("", ChatService.buildMemoryBlock(List.of("   ")));
+    }
+
+    @Test
+    void capsPinnedMemoryCountAndLength() {
+        String longLine = "a".repeat(500);
+
+        String block = ChatService.buildMemoryBlock(
+                List.of(longLine, "2", "3", "4", "5", "6", "7", "8", "9", "10")
+        );
+
+        assertEquals(8, block.lines().filter(line -> line.startsWith("- ")).count());
+        assertTrue(block.contains("a".repeat(200) + "..."));
+    }
+
+    @Test
     void flagsGarbledOrEmptyRepliesAsUnusable() {
         assertTrue(ChatService.looksUnusable(""));
         assertTrue(ChatService.looksUnusable("\uFFFD\uFFFD\uFFFD\uFFFD"));

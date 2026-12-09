@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=12">
 
 </head>
 
@@ -229,6 +229,41 @@
                     </select>
 
 
+                    <!-- TONE -->
+
+                    <select
+                        id="toneSelect"
+                        title="Reply tone"
+                        aria-label="Reply tone"
+                    >
+
+                        <option value="auto" selected>
+                            Auto tone
+                        </option>
+
+                        <option value="flirty">
+                            Flirty
+                        </option>
+
+                        <option value="playful">
+                            Playful
+                        </option>
+
+                        <option value="soft">
+                            Soft
+                        </option>
+
+                        <option value="bold">
+                            Bold
+                        </option>
+
+                        <option value="moody">
+                            Moody
+                        </option>
+
+                    </select>
+
+
                     <!-- LANGUAGE -->
 
                     <select id="languageSelect">
@@ -285,6 +320,20 @@
 
                         <button
                             type="button"
+                            data-action="memory"
+                        >
+                            &#128204; Story memory
+                        </button>
+
+                        <button
+                            type="button"
+                            data-action="recap"
+                        >
+                            &#128220; Story recap
+                        </button>
+
+                        <button
+                            type="button"
                             data-action="copy-transcript"
                         >
                             &#128203; Copy transcript
@@ -308,6 +357,81 @@
                     </div>
 
                 </div>
+
+            </div>
+
+
+
+            <!-- ================= STORY MEMORY PANEL ================= -->
+
+            <div
+                id="memoryPanel"
+                class="memory-panel"
+                hidden
+            >
+
+                <div class="memory-panel-head">
+
+                    <strong>Story memory</strong>
+
+                    <button
+                        id="memoryClear"
+                        type="button"
+                        class="memory-clear"
+                    >
+                        Clear
+                    </button>
+
+                </div>
+
+                <p
+                    id="memoryEmpty"
+                    class="memory-empty"
+                >
+                    Pin any message to keep that detail in character memory.
+                </p>
+
+                <div
+                    id="memoryList"
+                    class="memory-list"
+                ></div>
+
+            </div>
+
+
+
+            <!-- ================= STORY RECAP ================= -->
+
+            <div
+                id="recapPanel"
+                class="recap-panel"
+                hidden
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="recapTitle"
+            >
+
+                <div class="recap-head">
+
+                    <strong id="recapTitle">
+                        Story recap
+                    </strong>
+
+                    <button
+                        id="recapClose"
+                        type="button"
+                        class="memory-clear"
+                        aria-label="Close recap"
+                    >
+                        &#10005;
+                    </button>
+
+                </div>
+
+                <div
+                    id="recapBody"
+                    class="recap-body"
+                ></div>
 
             </div>
 
@@ -441,6 +565,21 @@
 
 
 
+                <!-- VOICE INPUT -->
+
+                <button
+                    id="micBtn"
+                    class="input-icon mic-btn"
+                    type="button"
+                    title="Voice input"
+                    aria-label="Start voice input"
+                    aria-pressed="false"
+                >
+                    &#127908;
+                </button>
+
+
+
                 <!-- SEND -->
 
                 <button
@@ -464,7 +603,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=11"></script>
+    <script src="script.js?v=12"></script>
 
 
 </body>

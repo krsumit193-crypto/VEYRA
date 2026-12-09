@@ -511,7 +511,9 @@ DEPTH RULES (ALWAYS):
 
         String fullSystemPrompt =
                 systemPrompt + "\n\n" + storyBlock + "\n\n" + languageBlock
-                        + "\n\n" + buildLengthBlock(request.getLength());
+                        + "\n\n" + buildLengthBlock(request.getLength())
+                        + "\n\n" + buildToneBlock(request.getTone())
+                        + "\n\n" + buildMemoryBlock(request.getMemories());
 
         String storyTitle = story != null
                 ? story.getTitle()
@@ -904,6 +906,107 @@ DEPTH RULES (ALWAYS):
                 %s
                 Match the user's tone, but keep this language for the whole reply.
                 """.formatted(instruction);
+    }
+
+    /**
+     * Turns the tone picker into explicit delivery instructions. "auto"
+     * (and anything unknown) keeps her in the moment.
+     */
+    static String buildToneBlock(String tone) {
+
+        String key = tone == null
+                ? ""
+                : tone.trim().toLowerCase(java.util.Locale.ROOT);
+
+        String instruction = switch (key) {
+
+            case "flirty" -> """
+                    - Read as lightly flirtatious: teasing praise, held eye
+                      contact, one suggestive line. Stay classy, never explicit.
+                    """;
+
+            case "playful" -> """
+                    - Read as playful and mischievous: quick banter, a joke or
+                      a mock-serious exaggeration, light laughter in the voice.
+                    """;
+
+            case "soft" -> """
+                    - Read as soft and tender: slower sentences, gentle worry,
+                      small comforts. No sharp edges in this reply.
+                    """;
+
+            case "bold" -> """
+                    - Read as bold and direct: she says exactly what she wants,
+                      owns the moment, no hedging or apologising.
+                    """;
+
+            case "moody" -> """
+                    - Read as quiet and moody: shorter lines, a guarded edge,
+                      something left unsaid under the words.
+                    """;
+
+            default -> """
+                    - Read the room and match the user's energy. Do not announce
+                      a tone; let it show through the writing.
+                    """;
+        };
+
+        return """
+                ==================================================
+                12. TONE
+                ==================================================
+
+                %s
+                """.formatted(instruction);
+    }
+
+    /**
+     * Pinned memories the user asked her to remember. They are context,
+     * not a script, so she should weave them in only when relevant.
+     */
+    static String buildMemoryBlock(List<String> memories) {
+
+        if (memories == null || memories.isEmpty()) {
+            return "";
+        }
+
+        StringBuilder lines = new StringBuilder();
+
+        int used = 0;
+
+        for (String memory : memories) {
+
+            if (used >= 8) {
+                break;
+            }
+
+            String cleaned = clampMessage(memory);
+
+            if (cleaned.isBlank()) {
+                continue;
+            }
+
+            if (cleaned.length() > 200) {
+                cleaned = cleaned.substring(0, 200).trim() + "...";
+            }
+
+            lines.append("- ").append(cleaned).append('\n');
+            used++;
+        }
+
+        if (used == 0) {
+            return "";
+        }
+
+        return """
+                ==================================================
+                13. PINNED MEMORY
+                ==================================================
+
+                The user pinned these details. Treat them as canon and weave
+                them in naturally when it fits; never recite the list.
+
+                %s""".formatted(lines);
     }
 
     /**

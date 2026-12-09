@@ -119,6 +119,33 @@ const chatSearchClose =
 const suggestionChips =
     document.getElementById("suggestionChips");
 
+const toneSelect =
+    document.getElementById("toneSelect");
+
+const micBtn =
+    document.getElementById("micBtn");
+
+const memoryPanel =
+    document.getElementById("memoryPanel");
+
+const memoryList =
+    document.getElementById("memoryList");
+
+const memoryEmpty =
+    document.getElementById("memoryEmpty");
+
+const memoryClear =
+    document.getElementById("memoryClear");
+
+const recapPanel =
+    document.getElementById("recapPanel");
+
+const recapBody =
+    document.getElementById("recapBody");
+
+const recapClose =
+    document.getElementById("recapClose");
+
 /* =====================================================
    CHAT STATE
    ===================================================== */
@@ -275,11 +302,12 @@ function addMessageToHistory(
     text,
     action = "",
     emotion = "",
-    storyId = currentStoryId
+    storyId = currentStoryId,
+    messageId = newMessageId()
 ) {
 
     if (!storyId || !text) {
-        return;
+        return "";
     }
 
     const history =
@@ -290,7 +318,7 @@ function addMessageToHistory(
     history.push({
 
         id:
-            newMessageId(),
+            messageId,
 
         type:
             type,
@@ -321,6 +349,8 @@ function addMessageToHistory(
     if (storyId === currentStoryId) {
         renderMoodTrail();
     }
+
+    return messageId;
 
 }
 
@@ -801,6 +831,19 @@ function regenerateLastReply() {
         history.slice(0, history.length - 1)
     );
 
+    /* The replaced reply no longer exists, so drop its pinned memory. */
+
+    if (last.id && getMemories(storyId).some(item => item.id === last.id)) {
+
+        saveMemories(
+            getMemories(storyId).filter(item => item.id !== last.id),
+            storyId
+        );
+
+        renderMemoryPanel();
+
+    }
+
     const aiElements =
         [...chatMessages.querySelectorAll(
             ".ai-message:not(.error-message)"
@@ -1006,6 +1049,30 @@ if (
         });
 
         message.appendChild(regenBtn);
+
+        /* READ ALOUD */
+
+        const speakBtn = document.createElement("button");
+
+        speakBtn.type = "button";
+        speakBtn.classList.add("msg-speak");
+        speakBtn.textContent = "\u266A";
+        speakBtn.title = "Read aloud";
+        speakBtn.setAttribute("aria-label", "Read aloud");
+
+        speakBtn.addEventListener("click", event => {
+
+            event.stopPropagation();
+
+            const spoken = messageData.action
+                ? `${messageData.action}. ${messageData.text}`
+                : messageData.text;
+
+            readAloud(speakBtn, spoken);
+
+        });
+
+        message.appendChild(speakBtn);
     }
 
     /* =================================================
@@ -1079,6 +1146,34 @@ if (
         message.appendChild(pop);
 
         paintReaction(message, messageData.reaction || "");
+    }
+
+    /* =================================================
+       PIN TO STORY MEMORY
+       ================================================= */
+
+    if (
+        messageData.id &&
+        !messageData.error
+    ) {
+        const pinBtn = document.createElement("button");
+
+        pinBtn.type = "button";
+        pinBtn.classList.add("msg-pin");
+        pinBtn.textContent = "\uD83D\uDCCC";
+        pinBtn.title = "Pin to memory";
+        pinBtn.setAttribute("aria-label", "Pin to memory");
+        pinBtn.setAttribute("aria-pressed", "false");
+
+        pinBtn.addEventListener("click", event => {
+
+            event.stopPropagation();
+            togglePin(messageData, message);
+
+        });
+
+        message.appendChild(pinBtn);
+        paintPin(message, isPinned(messageData.id));
     }
 
     /* =================================================
@@ -1469,6 +1564,9 @@ function openStory(storyId) {
     closeChatSearch();
     clearSuggestions();
     closeReactionPops();
+    stopReading();
+    setMemoryOpen(false);
+    setRecapOpen(false);
 
     /* CHARACTER NAME */
 
@@ -1724,6 +1822,14 @@ if (sendBtn) {
                             lengthSelect
                                 ? lengthSelect.value
                                 : "normal",
+                        tone:
+                            currentTone(),
+                        memories:
+                            getMemories(storyId).map(item =>
+                                item.action
+                                    ? `*${item.action}* ${item.text}`
+                                    : item.text
+                            ),
                         history: pendingHistory
                     })
                 }
@@ -1790,8 +1896,13 @@ console.log("Reply:", data.reply);
                 data.reply.trim() !== "")
         ) {
 
+            const aiMessageId = newMessageId();
+
             const aiMessage =
                 createMessageElement({
+
+                    id:
+                        aiMessageId,
 
                     type:
                         "ai",
@@ -1822,7 +1933,11 @@ console.log("Reply:", data.reply);
 
                 data.action || "",
 
-                data.emotion || ""
+                data.emotion || "",
+
+                currentStoryId,
+
+                aiMessageId
 
             );
 
@@ -1963,7 +2078,10 @@ const userDialogue = actionMatch
     ? actionMatch[2].trim()
     : messageText;
 
+const userId = newMessageId();
+
 const userMessage = createMessageElement({
+    id: userId,
     type: "user",
     text: userDialogue,
     action: userAction,
@@ -1979,7 +2097,10 @@ const userMessage = createMessageElement({
    addMessageToHistory(
     "user",
     userDialogue,
-    userAction
+    userAction,
+    "",
+    currentStoryId,
+    userId
 );
 
     /* CLEAR INPUT */
@@ -2183,6 +2304,11 @@ function clearCurrentChat() {
         `veyra_chat_${currentStoryId}`
     );
 
+    /* Pinned memories point at messages that no longer exist. */
+
+    saveMemories([]);
+    renderMemoryPanel();
+
     /* RESTORE OPENING MESSAGE */
 
     saveChatHistory(
@@ -2259,7 +2385,19 @@ if (moreBtn && chatMenu) {
 
             setMenuOpen(false);
 
-            if (action === "copy-transcript") {
+            if (action === "memory") {
+
+                setMemoryOpen(memoryPanel ? memoryPanel.hidden : false);
+
+            }
+
+            else if (action === "recap") {
+
+                setRecapOpen(recapPanel ? recapPanel.hidden : false);
+
+            }
+
+            else if (action === "copy-transcript") {
 
                 copyText(buildTranscript(currentStoryId))
                     .then(copied => {
@@ -3235,6 +3373,703 @@ if (chatMessages) {
     });
 
 }
+
+/* =====================================================
+   VEYRA — STORY MEMORY PINS
+   ===================================================== */
+
+function getMemories(storyId = currentStoryId) {
+
+    if (!storyId) {
+        return [];
+    }
+
+    try {
+
+        const saved =
+            JSON.parse(
+                localStorage.getItem(`veyra_memory_${storyId}`) || "[]"
+            );
+
+        return Array.isArray(saved) ? saved : [];
+
+    } catch (error) {
+
+        return [];
+
+    }
+
+}
+
+function saveMemories(memories, storyId = currentStoryId) {
+
+    if (!storyId) {
+        return;
+    }
+
+    localStorage.setItem(
+        `veyra_memory_${storyId}`,
+        JSON.stringify(memories)
+    );
+
+}
+
+function isPinned(messageId) {
+
+    return getMemories().some(item => item.id === messageId);
+
+}
+
+function togglePin(messageData, messageEl) {
+
+    if (!messageData || !messageData.id || !currentStoryId) {
+        return;
+    }
+
+    const memories = getMemories();
+    const index = memories.findIndex(item => item.id === messageData.id);
+
+    if (index === -1) {
+
+        memories.push({
+            id: messageData.id,
+            type: messageData.type || "ai",
+            text: messageData.text || "",
+            action: messageData.action || ""
+        });
+
+        showToast("Memory me pin ho gaya 📌");
+
+    } else {
+
+        memories.splice(index, 1);
+        showToast("Memory se hata diya");
+
+    }
+
+    saveMemories(memories);
+
+    if (messageEl) {
+        paintPin(messageEl, isPinned(messageData.id));
+    }
+
+    renderMemoryPanel();
+
+}
+
+function paintPin(messageEl, pinned) {
+
+    if (!messageEl) {
+        return;
+    }
+
+    const button = messageEl.querySelector(".msg-pin");
+
+    if (!button) {
+        return;
+    }
+
+    button.classList.toggle("is-pinned", pinned);
+    button.setAttribute("aria-pressed", String(pinned));
+    button.title = pinned ? "Remove from memory" : "Pin to memory";
+
+}
+
+function renderMemoryPanel() {
+
+    if (!memoryPanel || !memoryList) {
+        return;
+    }
+
+    memoryList.innerHTML = "";
+
+    const memories = getMemories();
+
+    if (memoryEmpty) {
+        memoryEmpty.hidden = memories.length > 0;
+    }
+
+    memories.forEach(item => {
+
+        const row = document.createElement("div");
+
+        row.className = "memory-item";
+
+        const text = document.createElement("p");
+
+        text.className = "memory-text";
+        text.textContent = item.action
+            ? `*${item.action}* ${item.text}`
+            : item.text;
+
+        const remove = document.createElement("button");
+
+        remove.type = "button";
+        remove.className = "memory-remove";
+        remove.textContent = "✕";
+        remove.title = "Remove from memory";
+        remove.setAttribute("aria-label", "Remove from memory");
+
+        remove.addEventListener("click", () => {
+
+            saveMemories(
+                getMemories().filter(entry => entry.id !== item.id)
+            );
+
+            renderMemoryPanel();
+
+            const el =
+                chatMessages &&
+                chatMessages.querySelector(
+                    `.message[data-msg-id="${item.id}"]`
+                );
+
+            if (el) {
+                paintPin(el, false);
+            }
+
+        });
+
+        row.appendChild(text);
+        row.appendChild(remove);
+        memoryList.appendChild(row);
+
+    });
+
+}
+
+function setMemoryOpen(open) {
+
+    if (!memoryPanel) {
+        return;
+    }
+
+    memoryPanel.hidden = !open;
+
+    if (open) {
+
+        if (recapPanel) {
+            recapPanel.hidden = true;
+        }
+
+        renderMemoryPanel();
+
+    }
+
+}
+
+/* =====================================================
+   VEYRA — STORY RECAP
+   ===================================================== */
+
+function buildRecap(storyId) {
+
+    const history = getChatHistory(storyId);
+    const memories = getMemories(storyId);
+
+    const userLines = history.filter(item => item.type === "user");
+    const aiLines = history.filter(item => item.type === "ai" && !item.error);
+
+    const moodCount = {};
+
+    aiLines.forEach(item => {
+
+        const key = (item.emotion || "").trim().toLowerCase();
+
+        if (key) {
+            moodCount[key] = (moodCount[key] || 0) + 1;
+        }
+
+    });
+
+    const topMood = Object.entries(moodCount)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3);
+
+    return {
+        total: history.length,
+        userCount: userLines.length,
+        aiCount: aiLines.length,
+        memories,
+        topMood,
+        lastUser: userLines.slice(-1)[0] || null,
+        lastAi: aiLines.slice(-1)[0] || null
+    };
+}
+
+function renderRecap() {
+
+    if (!recapBody) {
+        return;
+    }
+
+    recapBody.innerHTML = "";
+
+    const recap = buildRecap(currentStoryId);
+
+    const grid = document.createElement("div");
+
+    grid.className = "recap-stats";
+
+    [
+        ["Messages", recap.total],
+        ["You", recap.userCount],
+        ["Her", recap.aiCount],
+        ["Pinned", recap.memories.length]
+    ].forEach(([label, value]) => {
+
+        const stat = document.createElement("div");
+
+        stat.className = "recap-stat";
+
+        const strong = document.createElement("strong");
+
+        strong.textContent = value;
+
+        const span = document.createElement("span");
+
+        span.textContent = label;
+
+        stat.appendChild(strong);
+        stat.appendChild(span);
+        grid.appendChild(stat);
+
+    });
+
+    recapBody.appendChild(grid);
+
+    if (!recap.total) {
+
+        const empty = document.createElement("p");
+
+        empty.className = "recap-empty";
+        empty.textContent = "Abhi koi conversation nahi hai. Pehla message bhejo.";
+
+        recapBody.appendChild(empty);
+
+        return;
+    }
+
+    if (recap.topMood.length) {
+
+        const moodRow = document.createElement("div");
+
+        moodRow.className = "recap-moods";
+
+        recap.topMood.forEach(([emotion, count]) => {
+
+            const chip = document.createElement("span");
+
+            chip.className = "recap-mood";
+            chip.textContent = `${emotionLabel(emotion)} ${count}`;
+            chip.style.color = emotionColor(emotion);
+
+            moodRow.appendChild(chip);
+
+        });
+
+        recapBody.appendChild(moodRow);
+
+    }
+
+    if (recap.lastUser) {
+
+        recapBody.appendChild(
+            recapSection(
+                "Your last line",
+                recap.lastUser.text
+            )
+        );
+
+    }
+
+    if (recap.lastAi) {
+
+        recapBody.appendChild(
+            recapSection(
+                "Her last reply",
+                recap.lastAi.text
+            )
+        );
+
+    }
+
+    if (recap.memories.length) {
+
+        const list = document.createElement("div");
+
+        list.className = "recap-section";
+
+        const heading = document.createElement("h4");
+
+        heading.textContent = "Pinned memory";
+
+        list.appendChild(heading);
+
+        recap.memories.slice(0, 4).forEach(item => {
+
+            const line = document.createElement("p");
+
+            line.className = "recap-line";
+            line.textContent = `• ${item.text}`;
+
+            list.appendChild(line);
+
+        });
+
+        recapBody.appendChild(list);
+
+    }
+
+}
+
+function recapSection(title, text) {
+
+    const section = document.createElement("div");
+
+    section.className = "recap-section";
+
+    const heading = document.createElement("h4");
+
+    heading.textContent = title;
+
+    const line = document.createElement("p");
+
+    line.className = "recap-line";
+    line.textContent = text;
+
+    section.appendChild(heading);
+    section.appendChild(line);
+
+    return section;
+
+}
+
+function setRecapOpen(open) {
+
+    if (!recapPanel) {
+        return;
+    }
+
+    recapPanel.hidden = !open;
+
+    if (open) {
+
+        if (memoryPanel) {
+            memoryPanel.hidden = true;
+        }
+
+        renderRecap();
+
+    }
+
+}
+
+if (recapClose) {
+    recapClose.addEventListener("click", () => setRecapOpen(false));
+}
+
+if (memoryClear) {
+
+    memoryClear.addEventListener("click", () => {
+
+        if (!currentStoryId || !getMemories().length) {
+            return;
+        }
+
+        if (!confirm("Clear all pinned memories for this story?")) {
+            return;
+        }
+
+        saveMemories([]);
+        renderMemoryPanel();
+
+        if (chatMessages) {
+            chatMessages
+                .querySelectorAll(".msg-pin.is-pinned")
+                .forEach(button => paintPin(button.closest(".message"), false));
+        }
+
+        showToast("Memory cleared");
+
+    });
+
+}
+
+/* =====================================================
+   VEYRA — VOICE INPUT
+   ===================================================== */
+
+const SpeechRecognitionCtor =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+let voiceRecognition = null;
+let voiceBaseText = "";
+let isListening = false;
+
+function voiceLang() {
+
+    const code =
+        languageSelect ? languageSelect.value : "hin";
+
+    if (code === "en") {
+        return "en-IN";
+    }
+
+    return "hi-IN";
+
+}
+
+function setListening(listening) {
+
+    isListening = listening;
+
+    if (!micBtn) {
+        return;
+    }
+
+    micBtn.classList.toggle("is-listening", listening);
+    micBtn.setAttribute("aria-pressed", String(listening));
+    micBtn.title = listening ? "Stop voice input" : "Voice input";
+    micBtn.setAttribute(
+        "aria-label",
+        listening ? "Stop voice input" : "Start voice input"
+    );
+
+}
+
+function stopVoiceInput() {
+
+    if (voiceRecognition) {
+
+        try {
+            voiceRecognition.stop();
+        } catch (error) {
+            /* already stopped */
+        }
+
+    }
+
+    setListening(false);
+
+}
+
+function startVoiceInput() {
+
+    if (!SpeechRecognitionCtor) {
+
+        showToast("Voice input is not supported in this browser");
+        return;
+
+    }
+
+    if (!messageInput) {
+        return;
+    }
+
+    voiceBaseText = messageInput.value.trim();
+
+    if (!voiceRecognition) {
+
+        voiceRecognition = new SpeechRecognitionCtor();
+        voiceRecognition.continuous = false;
+        voiceRecognition.interimResults = true;
+
+        voiceRecognition.onresult = event => {
+
+            let transcript = "";
+
+            for (let i = 0; i < event.results.length; i++) {
+                transcript += event.results[i][0].transcript;
+            }
+
+            const cleaned = transcript.trim();
+
+            if (cleaned && messageInput) {
+
+                messageInput.value = voiceBaseText
+                    ? `${voiceBaseText} ${cleaned}`
+                    : cleaned;
+
+                resizeComposer();
+
+            }
+
+        };
+
+        voiceRecognition.onerror = event => {
+
+            setListening(false);
+
+            if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+                showToast("Mic permission chahiye 🎙️");
+            } else if (event.error !== "aborted") {
+                showToast("Voice input ruk gaya, phir try karo");
+            }
+
+        };
+
+        voiceRecognition.onend = () => {
+
+            setListening(false);
+
+            if (messageInput) {
+                messageInput.focus();
+            }
+
+        };
+
+    }
+
+    voiceRecognition.lang = voiceLang();
+
+    try {
+
+        voiceRecognition.start();
+        setListening(true);
+        showToast("Bol do, sun rahi hoon 🎙️");
+
+    } catch (error) {
+
+        setListening(false);
+
+    }
+
+}
+
+if (micBtn) {
+
+    micBtn.addEventListener("click", () => {
+
+        if (isListening) {
+            stopVoiceInput();
+        } else {
+            startVoiceInput();
+        }
+
+    });
+
+}
+
+/* =====================================================
+   VEYRA — READ ALOUD
+   ===================================================== */
+
+const speechSynth =
+    window.speechSynthesis || null;
+
+let speakingButton = null;
+
+function stopReading() {
+
+    if (speechSynth) {
+        speechSynth.cancel();
+    }
+
+    if (speakingButton) {
+
+        speakingButton.classList.remove("is-speaking");
+        speakingButton.textContent = "\u266A";
+        speakingButton.title = "Read aloud";
+        speakingButton.setAttribute("aria-label", "Read aloud");
+
+    }
+
+    speakingButton = null;
+
+}
+
+function readAloud(button, text) {
+
+    if (!speechSynth || !text) {
+
+        showToast("Read aloud is not supported in this browser");
+        return;
+
+    }
+
+    if (speakingButton === button) {
+        stopReading();
+        return;
+    }
+
+    stopReading();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+
+    utterance.lang = voiceLang();
+    utterance.rate = 0.98;
+    utterance.pitch = 1.04;
+
+    utterance.onend = () => {
+
+        if (speakingButton === button) {
+            stopReading();
+        }
+
+    };
+
+    utterance.onerror = () => stopReading();
+
+    speakingButton = button;
+
+    button.classList.add("is-speaking");
+    button.textContent = "\u25A0";
+    button.title = "Stop reading";
+    button.setAttribute("aria-label", "Stop reading");
+
+    speechSynth.speak(utterance);
+
+}
+
+window.addEventListener("beforeunload", stopReading);
+
+/* =====================================================
+   VEYRA — TONE PICKER
+   ===================================================== */
+
+const TONE_KEY = "veyra_tone";
+
+function applySavedTone() {
+
+    if (!toneSelect) {
+        return;
+    }
+
+    const saved = localStorage.getItem(TONE_KEY);
+
+    if (saved && [...toneSelect.options].some(option => option.value === saved)) {
+        toneSelect.value = saved;
+    }
+
+}
+
+function currentTone() {
+
+    return toneSelect ? toneSelect.value : "auto";
+
+}
+
+if (toneSelect) {
+
+    toneSelect.addEventListener("change", () => {
+
+        localStorage.setItem(TONE_KEY, toneSelect.value);
+
+        showToast(
+            toneSelect.value === "auto"
+                ? "Tone: auto"
+                : `Tone: ${toneSelect.options[toneSelect.selectedIndex].text}`
+        );
+
+    });
+
+}
+
+applySavedTone();
+
+renderMemoryPanel();
 
 /* =====================================================
    INIT
