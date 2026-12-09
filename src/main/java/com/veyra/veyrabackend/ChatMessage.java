@@ -2,9 +2,21 @@ package com.veyra.veyrabackend;
 
 public class ChatMessage {
 
+    private String id;
     private String type;
     private String text;
     private String action;
+    private String emotion;
+    private String reaction;
+    private String time;
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
 
     public String getType() {
         return type;
@@ -28,5 +40,29 @@ public class ChatMessage {
 
     public void setAction(String action) {
         this.action = action;
+    }
+
+    public String getEmotion() {
+        return emotion;
+    }
+
+    public void setEmotion(String emotion) {
+        this.emotion = emotion;
+    }
+
+    public String getReaction() {
+        return reaction;
+    }
+
+    public void setReaction(String reaction) {
+        this.reaction = reaction;
+    }
+
+    public String getTime() {
+        return time;
+    }
+
+    public void setTime(String time) {
+        this.time = time;
     }
 }

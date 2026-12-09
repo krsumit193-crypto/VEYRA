@@ -28,7 +28,7 @@ It is a single Spring Boot app: the Java backend serves the frontend, exposes th
 - 😊 Emoji picker
 - ⏱️ Message timestamps and ✓✓ read indicators
 - ⌨️ Typing indicator and retry on failure
-- 💾 Chat history saved per story in `localStorage`
+- 💾 Chat history saved per story in `localStorage`, and synced to `data/chats.json` on the server so it survives a browser reset
 - 🎚️ Reply length selector (Short / Normal / Long) with matching server prompts
 - 📋 One-tap reply copy + full transcript copy / download as `.txt`
 - 🧹 Clear-chat action tucked into the header menu
@@ -130,6 +130,8 @@ Every push and pull request runs the same suite in CI (`.github/workflows/ci.yml
 | `veyra.data.dir` | `VEYRA_DATA_DIR` | `data` |
 | `veyra.admin.token` | `VEYRA_ADMIN_TOKEN` | empty (manual trigger disabled) |
 
+The data directory holds `stories.json` (daily-generated personas), `images/` (generated portraits) and `chats.json` (saved conversations). It is git-ignored; back it up if you want to keep the chats. Clearing browser site data no longer resets a conversation, because VEYRA reloads it from `chats.json` on the next open.
+
 `openrouter/free` is rate-limited. It also sometimes picks a reasoning-only model that
 spends the whole token budget thinking and returns an empty `content` field. VEYRA sends
 `reasoning: {"effort":"none"}` with every chat and story-generation request to avoid that;
@@ -207,6 +209,36 @@ Response:
 ```
 
 `storyId` is preferred. `story` (title) is still accepted as a fallback for older clients.
+
+### `GET /chats/{storyId}`
+
+Returns the saved conversation for a story. The frontend calls this on open and merges it with the local copy, so a chat continues after the browser is closed or site data is cleared.
+
+```json
+{
+  "storyId": "story1",
+  "updatedAt": "2026-12-09T14:53:01.580Z",
+  "messages": [
+    {
+      "id": "m123",
+      "type": "ai",
+      "text": "finally tumne mujhe notice kia.",
+      "action": "",
+      "emotion": "warm",
+      "reaction": "",
+      "time": "10:51 PM"
+    }
+  ]
+}
+```
+
+### `POST /chats/{storyId}`
+
+Saves the full conversation (last 300 messages, each text capped at 4000 chars). Body: `{ "messages": [ ... ] }`.
+
+### `DELETE /chats/{storyId}`
+
+Removes the saved conversation. Used by **Clear chat**, which then stores only the opening line.
 
 ---
 

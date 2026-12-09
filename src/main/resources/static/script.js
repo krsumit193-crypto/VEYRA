@@ -259,7 +259,8 @@ function getChatHistory(storyId) {
 
 function saveChatHistory(
     storyId,
-    messages
+    messages,
+    options = {}
 ) {
 
     if (!storyId) {
@@ -270,6 +271,206 @@ function saveChatHistory(
         `veyra_chat_${storyId}`,
         JSON.stringify(messages)
     );
+
+    localStorage.setItem(
+        `veyra_chat_ts_${storyId}`,
+        new Date().toISOString()
+    );
+
+    if (!options.silent) {
+        scheduleChatSync(storyId);
+    }
+
+}
+
+/* =====================================================
+   CHAT PERSISTENCE — SERVER COPY
+   ===================================================== */
+
+const CHAT_SYNC_DELAY = 700;
+const chatSyncTimers = {};
+
+function localChatStamp(storyId) {
+
+    const value = Date.parse(
+        localStorage.getItem(`veyra_chat_ts_${storyId}`) || ""
+    );
+
+    return Number.isNaN(value) ? 0 : value;
+
+}
+
+function scheduleChatSync(storyId) {
+
+    if (!storyId) {
+        return;
+    }
+
+    clearTimeout(chatSyncTimers[storyId]);
+
+    chatSyncTimers[storyId] = setTimeout(
+        () => syncChatToServer(storyId),
+        CHAT_SYNC_DELAY
+    );
+
+}
+
+async function syncChatToServer(storyId) {
+
+    try {
+
+        const messages = getChatHistory(storyId);
+
+        if (!messages.length) {
+            return;
+        }
+
+        await fetch(
+            `${API_BASE}/chats/${encodeURIComponent(storyId)}`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ messages })
+            }
+        );
+
+    } catch (error) {
+
+        /* Offline: the localStorage copy stays the source of truth. */
+
+    }
+
+}
+
+/**
+ * Loads the saved conversation from the server and merges it with the
+ * local copy, so closing the browser (or clearing site data) no longer
+ * restarts the chat from the opening line.
+ */
+async function hydrateChatFromServer(storyId) {
+
+    if (!storyId) {
+        return;
+    }
+
+    const stampAtStart = localChatStamp(storyId);
+
+    let data;
+
+    try {
+
+        const response = await fetch(
+            `${API_BASE}/chats/${encodeURIComponent(storyId)}`
+        );
+
+        if (!response.ok) {
+            return;
+        }
+
+        data = await response.json();
+
+    } catch (error) {
+
+        /* Offline: keep using localStorage only. */
+
+        return;
+
+    }
+
+    const serverMessages = Array.isArray(data.messages)
+        ? data.messages
+        : [];
+
+    const localMessages = getChatHistory(storyId);
+    const localReal = localMessages.filter(message => !message.provisional);
+    const serverStamp = Date.parse(data.updatedAt || "") || 0;
+    const localStamp = localChatStamp(storyId);
+    const changedLocally = localStamp > stampAtStart;
+
+    if (!serverMessages.length) {
+
+        /* Nothing saved yet, push what this browser already has. */
+
+        if (localMessages.length) {
+            scheduleChatSync(storyId);
+        }
+
+        return;
+
+    }
+
+    let merged;
+
+    if (serverMessages.length && localReal.length === 0) {
+
+        /*
+         * The local copy only holds the provisional opening line that
+         * openStory() seeds for a brand-new chat, so the saved server
+         * conversation is the real one.
+         */
+
+        merged = serverMessages;
+
+    }
+
+    else if (serverStamp > localStamp && !changedLocally) {
+
+        /* Server is newer (e.g. another device), it wins. */
+
+        merged = serverMessages;
+
+    }
+
+    else {
+
+        /*
+         * Local is newer or changed mid-request: keep server order and
+         * append anything only this browser knows about.
+         */
+
+        const known = new Set(
+            serverMessages.map(message => message.id).filter(Boolean)
+        );
+
+        merged = [
+            ...serverMessages,
+            ...localReal.filter(message => !known.has(message.id))
+        ];
+
+    }
+
+    let touched = false;
+
+    merged.forEach(message => {
+
+        if (!message.id) {
+            message.id = newMessageId();
+            touched = true;
+        }
+
+    });
+
+    const differs = merged !== localMessages || touched;
+
+    if (!differs) {
+        return;
+    }
+
+    saveChatHistory(storyId, merged, { silent: true });
+
+    if (storyId === currentStoryId) {
+
+        renderChatHistory();
+
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    }
+
+    if (localStamp >= serverStamp || changedLocally) {
+        scheduleChatSync(storyId);
+    }
 
 }
 
@@ -1628,7 +1829,10 @@ function openStory(storyId) {
                     story.openingMessage,
 
                 time:
-                    getCurrentTime()
+                    getCurrentTime(),
+
+                provisional:
+                    true
 
             }
 
@@ -1644,6 +1848,10 @@ function openStory(storyId) {
     /* RENDER */
 
     renderChatHistory();
+
+    /* Pull the server copy so a cleared browser still continues. */
+
+    hydrateChatFromServer(storyId);
 
     /* OPEN CHAT */
 
@@ -2274,7 +2482,7 @@ if (lengthSelect) {
    CLEAR CURRENT CHAT
    ===================================================== */
 
-function clearCurrentChat() {
+async function clearCurrentChat() {
 
     if (!currentStoryId) {
 
@@ -2299,6 +2507,19 @@ function clearCurrentChat() {
     }
 
     /* REMOVE SAVED CHAT */
+
+    try {
+
+        await fetch(
+            `${API_BASE}/chats/${encodeURIComponent(currentStoryId)}`,
+            { method: "DELETE" }
+        );
+
+    } catch (error) {
+
+        /* Offline: still clear the local copy. */
+
+    }
 
     localStorage.removeItem(
         `veyra_chat_${currentStoryId}`
@@ -2326,7 +2547,10 @@ function clearCurrentChat() {
                     story.openingMessage,
 
                 time:
-                    getCurrentTime()
+                    getCurrentTime(),
+
+                provisional:
+                    true
 
             }
 
