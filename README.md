@@ -15,6 +15,7 @@ It is a single Spring Boot app: the Java backend serves the frontend, exposes th
 
 ## ✨ Features
 
+- 🏠 Cinematic home page: rotating story spotlight, tonight's picks and a "pick up where you left off" rail
 - 💬 AI-powered roleplay chat with per-story characters
 - 🎭 18 story worlds, each with its own persona, setting and scenario
 - 🗂️ Sections: **Top 5**, **Romance**, **Mystery**, **Drama**, **Thriller**, **Late Night** — every story belongs to exactly one section

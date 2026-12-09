@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=12">
+    <link rel="stylesheet" href="style.css?v=13">
 
 </head>
 
@@ -38,17 +38,163 @@
 
         <!-- ================= HERO ================= -->
 
-        <section class="hero">
+        <section class="home-hero">
 
-            <h2>Meet someone who remembers</h2>
+            <div class="home-copy">
 
-            <p>
-                Stories, conversations, and companions that feel a little more real.
-            </p>
+                <span class="home-eyebrow">
+                    <span class="home-dot"></span>
+                    A new stranger every night at 11 PM IST
+                </span>
 
-            <button id="exploreBtn">
-                Explore Stories
-            </button>
+                <h2>
+                    She remembers
+                    <em>everything</em>
+                    you tell her.
+                </h2>
+
+                <p>
+                    Step into a story and talk to someone who reacts, teases,
+                    remembers the little things, and never gives you a scripted
+                    reply. Pick a world. Start a conversation. See where it goes.
+                </p>
+
+                <div class="home-cta">
+
+                    <button id="exploreBtn">
+                        Explore Stories
+                    </button>
+
+                    <button
+                        id="tonightBtn"
+                        class="home-ghost"
+                        type="button"
+                    >
+                        Meet tonight's pick
+                        <span aria-hidden="true">&rarr;</span>
+                    </button>
+
+                </div>
+
+                <div class="home-facts" id="homeFacts" aria-hidden="true"></div>
+
+            </div>
+
+            <aside class="home-spotlight" id="homeSpotlight" aria-live="polite">
+
+                <div class="spotlight-glow" aria-hidden="true"></div>
+
+                <figure class="spotlight-media">
+                    <img id="spotlightImage" alt="" loading="lazy">
+                </figure>
+
+                <div class="spotlight-body">
+
+                    <span class="spotlight-kicker" id="spotlightKicker"></span>
+
+                    <h3 id="spotlightTitle"></h3>
+
+                    <p id="spotlightHook"></p>
+
+                    <button
+                        id="spotlightOpen"
+                        class="spotlight-open"
+                        type="button"
+                    >
+                        Enter her story
+                        <span aria-hidden="true">&rarr;</span>
+                    </button>
+
+                </div>
+
+                <div
+                    class="spotlight-dots"
+                    id="spotlightDots"
+                    role="tablist"
+                    aria-label="Featured stories"
+                ></div>
+
+            </aside>
+
+        </section>
+
+
+        <!-- ================= TONIGHT'S PICKS ================= -->
+
+        <section class="home-rail" id="homePicksSection">
+
+            <div class="home-rail-head">
+
+                <h3>
+                    Tonight's picks
+                </h3>
+
+                <a href="#stories" data-nav="stories">
+                    See all stories
+                </a>
+
+            </div>
+
+            <div class="home-picks" id="homePicks"></div>
+
+        </section>
+
+
+        <!-- ================= CONTINUE ================= -->
+
+        <section
+            class="home-rail"
+            id="homeContinueSection"
+            hidden
+        >
+
+            <div class="home-rail-head">
+
+                <h3>
+                    Pick up where you left off
+                </h3>
+
+                <span class="home-rail-hint">
+                    She still remembers
+                </span>
+
+            </div>
+
+            <div class="home-picks" id="homeContinue"></div>
+
+        </section>
+
+
+        <!-- ================= WHAT'S DIFFERENT ================= -->
+
+        <section class="home-cards">
+
+            <article class="home-card">
+                <span class="home-card-icon">&#128204;</span>
+                <h4>Pin the details</h4>
+                <p>
+                    Pin any line to story memory and she weaves it into later
+                    replies, without being told again.
+                </p>
+            </article>
+
+            <article class="home-card">
+                <span class="home-card-icon">&#127908;</span>
+                <h4>Talk, don't type</h4>
+                <p>
+                    Use the mic to speak your line, or tap the note on any reply
+                    to hear her side out loud.
+                </p>
+            </article>
+
+            <article class="home-card">
+                <span class="home-card-icon">&#127899;</span>
+                <h4>Set the mood</h4>
+                <p>
+                    Flirty, playful, soft, bold or moody. Change her tone mid-chat
+                    and the next reply follows.
+                </p>
+            </article>
 
         </section>
 
@@ -603,7 +749,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=12"></script>
+    <script src="script.js?v=13"></script>
 
 
 </body>

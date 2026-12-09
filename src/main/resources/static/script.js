@@ -2828,6 +2828,12 @@ function applyRoute() {
         chatScreen.style.display = "none";
     }
 
+    if (page === "home" && window.VEYRA_HOME_READY) {
+        renderHome();
+    } else if (window.VEYRA_HOME_READY) {
+        stopHomeRotation();
+    }
+
     if (page === "stories") {
 
         const selected =
@@ -4070,6 +4076,441 @@ if (toneSelect) {
 applySavedTone();
 
 renderMemoryPanel();
+
+/* =====================================================
+   VEYRA — HOME PAGE
+   ===================================================== */
+
+const homeSpotlight = document.getElementById("homeSpotlight");
+const spotlightImage = document.getElementById("spotlightImage");
+const spotlightKicker = document.getElementById("spotlightKicker");
+const spotlightTitle = document.getElementById("spotlightTitle");
+const spotlightHook = document.getElementById("spotlightHook");
+const spotlightOpen = document.getElementById("spotlightOpen");
+const spotlightDots = document.getElementById("spotlightDots");
+const homeFacts = document.getElementById("homeFacts");
+const homePicks = document.getElementById("homePicks");
+const homeContinue = document.getElementById("homeContinue");
+const homeContinueSection = document.getElementById("homeContinueSection");
+const tonightBtn = document.getElementById("tonightBtn");
+
+const HOME_ROTATE_MS = 7000;
+
+let homeFeatured = [];
+let homeIndex = 0;
+let homeTimer = null;
+
+function homeStories() {
+
+    return Object
+        .values(storiesData)
+        .filter(story => story && story.id && story.title);
+
+}
+
+function prefersReducedMotion() {
+
+    return window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+}
+
+function featuredHomeStories() {
+
+    const all = homeStories();
+
+    const ranked = all
+        .filter(story => Number(story.featuredRank) > 0)
+        .sort((a, b) => Number(a.featuredRank) - Number(b.featuredRank));
+
+    const fresh = all
+        .filter(story => story.newToday && !ranked.includes(story))
+        .sort((a, b) => String(b.createdOn).localeCompare(String(a.createdOn)));
+
+    const rest = all.filter(
+        story => !ranked.includes(story) && !fresh.includes(story)
+    );
+
+    return [...ranked, ...fresh, ...rest].slice(0, 5);
+
+}
+
+function renderHomeFacts() {
+
+    if (!homeFacts) {
+        return;
+    }
+
+    homeFacts.innerHTML = "";
+
+    const all = homeStories();
+
+    if (!all.length) {
+        return;
+    }
+
+    const sections = new Set(
+        all.map(story => story.section).filter(Boolean)
+    );
+
+    const freshCount = all.filter(story => story.newToday).length;
+
+    const facts = [
+        [all.length, "story worlds"],
+        [sections.size, "sections"],
+        [freshCount || "11 PM", freshCount ? "new tonight" : "new story daily"]
+    ];
+
+    facts.forEach(([value, label]) => {
+
+        const item = document.createElement("div");
+
+        const strong = document.createElement("strong");
+
+        strong.textContent = value;
+
+        item.appendChild(strong);
+        item.appendChild(document.createTextNode(label));
+
+        homeFacts.appendChild(item);
+
+    });
+
+}
+
+function renderSpotlightDots() {
+
+    if (!spotlightDots) {
+        return;
+    }
+
+    spotlightDots.innerHTML = "";
+
+    homeFeatured.forEach((story, index) => {
+
+        const dot = document.createElement("button");
+
+        dot.type = "button";
+        dot.setAttribute("role", "tab");
+        dot.setAttribute(
+            "aria-label",
+            `Show ${story.title}`
+        );
+        dot.setAttribute(
+            "aria-selected",
+            String(index === homeIndex)
+        );
+        dot.classList.toggle("active", index === homeIndex);
+
+        dot.addEventListener("click", () => {
+
+            homeIndex = index;
+            renderSpotlight();
+            startHomeRotation();
+
+        });
+
+        spotlightDots.appendChild(dot);
+
+    });
+
+}
+
+function renderSpotlight() {
+
+    if (!homeSpotlight || !homeFeatured.length) {
+        return;
+    }
+
+    if (homeIndex >= homeFeatured.length) {
+        homeIndex = 0;
+    }
+
+    const story = homeFeatured[homeIndex];
+
+    homeSpotlight.classList.add("is-switching");
+
+    const apply = () => {
+
+        if (spotlightImage) {
+            spotlightImage.src = story.avatar || "";
+            spotlightImage.alt = `${story.title} portrait`;
+        }
+
+        if (spotlightKicker) {
+
+            spotlightKicker.textContent = [
+                story.section,
+                (story.genres || [])[0],
+                story.newToday ? "new today" : ""
+            ].filter(Boolean).join("  ·  ");
+
+        }
+
+        if (spotlightTitle) {
+            spotlightTitle.textContent = story.title;
+        }
+
+        if (spotlightHook) {
+            spotlightHook.textContent = story.hook || story.openingMessage || "";
+        }
+
+        homeSpotlight.classList.remove("is-switching");
+
+    };
+
+    if (prefersReducedMotion()) {
+        apply();
+    } else {
+        setTimeout(apply, 140);
+    }
+
+    renderSpotlightDots();
+
+}
+
+function startHomeRotation() {
+
+    stopHomeRotation();
+
+    if (
+        !homeFeatured.length ||
+        homeFeatured.length < 2 ||
+        prefersReducedMotion()
+    ) {
+        return;
+    }
+
+    homeTimer = setInterval(() => {
+
+        if (document.hidden) {
+            return;
+        }
+
+        homeIndex = (homeIndex + 1) % homeFeatured.length;
+        renderSpotlight();
+
+    }, HOME_ROTATE_MS);
+
+}
+
+function stopHomeRotation() {
+
+    if (homeTimer) {
+        clearInterval(homeTimer);
+        homeTimer = null;
+    }
+
+}
+
+function openStoryFromHome(storyId) {
+
+    if (!storyId) {
+        return;
+    }
+
+    openStory(storyId);
+
+}
+
+function renderHomePickRow(container, stories, mode) {
+
+    if (!container) {
+        return;
+    }
+
+    container.innerHTML = "";
+
+    stories.forEach(story => {
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "home-pick";
+
+        const image = document.createElement("img");
+
+        image.src = story.avatar || "";
+        image.alt = "";
+        image.loading = "lazy";
+
+        const text = document.createElement("div");
+
+        text.className = "home-pick-text";
+
+        const title = document.createElement("h5");
+
+        title.textContent = story.title;
+
+        const hook = document.createElement("p");
+
+        hook.textContent = mode === "continue"
+            ? lastLineFor(story.id)
+            : (story.hook || "");
+
+        const tag = document.createElement("span");
+
+        tag.className = "home-pick-tag";
+        tag.textContent = mode === "continue"
+            ? storyMetaText(story.id) || "Continue"
+            : [
+                (story.genres || [])[0] || story.section,
+                story.newToday ? "NEW" : ""
+            ]
+                .filter(Boolean)
+                .join(" · ");
+
+        text.appendChild(title);
+        text.appendChild(hook);
+        text.appendChild(tag);
+
+        button.appendChild(image);
+        button.appendChild(text);
+
+        button.addEventListener("click", () => openStoryFromHome(story.id));
+
+        container.appendChild(button);
+
+    });
+
+}
+
+function lastLineFor(storyId) {
+
+    const history = getChatHistory(storyId);
+    const last = history[history.length - 1];
+
+    if (!last || !last.text) {
+        return "She is still waiting in this story.";
+    }
+
+    const prefix = last.type === "user" ? "You: " : "Her: ";
+
+    return prefix + last.text;
+
+}
+
+function renderHomePicks() {
+
+    if (!homePicks) {
+        return;
+    }
+
+    const all = homeStories();
+
+    const ranked = all
+        .filter(story => Number(story.featuredRank) > 0)
+        .sort((a, b) => Number(a.featuredRank) - Number(b.featuredRank));
+
+    const picks = ranked.length
+        ? ranked
+        : all.slice(0, 4);
+
+    renderHomePickRow(homePicks, picks.slice(0, 4), "pick");
+
+}
+
+function renderHomeContinue() {
+
+    if (!homeContinue || !homeContinueSection) {
+        return;
+    }
+
+    const started = homeStories()
+        .map(story => ({
+            story,
+            history: getChatHistory(story.id)
+        }))
+        .filter(entry => entry.history.length > 1)
+        .sort((a, b) => b.history.length - a.history.length)
+        .slice(0, 5)
+        .map(entry => entry.story);
+
+    homeContinueSection.hidden = started.length === 0;
+
+    renderHomePickRow(homeContinue, started, "continue");
+
+}
+
+function renderHome() {
+
+    if (!homeSpotlight || !homeStories().length) {
+        return;
+    }
+
+    homeFeatured = featuredHomeStories();
+
+    if (homeIndex >= homeFeatured.length) {
+        homeIndex = 0;
+    }
+
+    renderHomeFacts();
+    renderSpotlight();
+    renderHomePicks();
+    renderHomeContinue();
+    startHomeRotation();
+
+}
+
+if (spotlightOpen) {
+
+    spotlightOpen.addEventListener("click", () => {
+
+        const story = homeFeatured[homeIndex];
+
+        if (story) {
+            openStoryFromHome(story.id);
+        }
+
+    });
+
+}
+
+if (tonightBtn) {
+
+    tonightBtn.addEventListener("click", () => {
+
+        if (!homeFeatured.length) {
+            return;
+        }
+
+        const tonight = new Date();
+        const dayIndex = Math.floor(
+            Date.UTC(
+                tonight.getFullYear(),
+                tonight.getMonth(),
+                tonight.getDate()
+            ) / 86400000
+        );
+
+        const story = homeFeatured[dayIndex % homeFeatured.length];
+
+        openStoryFromHome(story.id);
+
+    });
+
+}
+
+if (homeSpotlight) {
+
+    homeSpotlight.addEventListener("mouseenter", stopHomeRotation);
+
+    homeSpotlight.addEventListener("mouseleave", () => {
+
+        if (
+            document
+                .getElementById("page-home")
+                ?.classList.contains("active")
+        ) {
+            startHomeRotation();
+        }
+
+    });
+
+}
+
+window.VEYRA_HOME_READY = true;
+renderHome();
 
 /* =====================================================
    INIT
