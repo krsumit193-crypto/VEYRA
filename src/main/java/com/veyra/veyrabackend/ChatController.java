@@ -56,9 +56,25 @@ public class ChatController {
         return Map.of("deleted", chatStore.delete(storyId));
     }
 
+    /**
+     * Saves the pinned memories separately from the messages, so a chat sync
+     * (which fires on every message) never wipes them.
+     */
+    @PostMapping("/chats/{storyId}/memories")
+    public ChatStore.StoredChat saveMemories(
+            @PathVariable String storyId,
+            @RequestBody ChatPayload payload
+    ) {
+        return chatStore.saveMemories(
+                storyId,
+                payload == null ? null : payload.getMemories()
+        );
+    }
+
     public static class ChatPayload {
 
         private List<ChatMessage> messages;
+        private List<ChatMemory> memories;
 
         public List<ChatMessage> getMessages() {
             return messages;
@@ -66,6 +82,14 @@ public class ChatController {
 
         public void setMessages(List<ChatMessage> messages) {
             this.messages = messages;
+        }
+
+        public List<ChatMemory> getMemories() {
+            return memories;
+        }
+
+        public void setMemories(List<ChatMemory> memories) {
+            this.memories = memories;
         }
     }
 }

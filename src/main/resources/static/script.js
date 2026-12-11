@@ -383,6 +383,12 @@ async function hydrateChatFromServer(storyId) {
         ? data.messages
         : [];
 
+    adoptServerMemories(
+        storyId,
+        Array.isArray(data.memories) ? data.memories : [],
+        data.memoriesUpdatedAt
+    );
+
     const localMessages = getChatHistory(storyId);
     const localReal = localMessages.filter(message => !message.provisional);
     const serverStamp = Date.parse(data.updatedAt || "") || 0;
@@ -3631,7 +3637,11 @@ function getMemories(storyId = currentStoryId) {
 
 }
 
-function saveMemories(memories, storyId = currentStoryId) {
+function saveMemories(
+    memories,
+    storyId = currentStoryId,
+    options = {}
+) {
 
     if (!storyId) {
         return;
@@ -3641,6 +3651,146 @@ function saveMemories(memories, storyId = currentStoryId) {
         `veyra_memory_${storyId}`,
         JSON.stringify(memories)
     );
+
+    localStorage.setItem(
+        `veyra_memory_ts_${storyId}`,
+        new Date().toISOString()
+    );
+
+    if (!options.silent) {
+        scheduleMemorySync(storyId);
+    }
+
+}
+
+/* =====================================================
+   STORY MEMORY PINS — SERVER COPY
+   ===================================================== */
+
+const memorySyncTimers = {};
+
+function localMemoryStamp(storyId) {
+
+    const value = Date.parse(
+        localStorage.getItem(`veyra_memory_ts_${storyId}`) || ""
+    );
+
+    return Number.isNaN(value) ? 0 : value;
+
+}
+
+function scheduleMemorySync(storyId) {
+
+    if (!storyId) {
+        return;
+    }
+
+    clearTimeout(memorySyncTimers[storyId]);
+
+    memorySyncTimers[storyId] = setTimeout(
+        () => syncMemoriesToServer(storyId),
+        900
+    );
+
+}
+
+async function syncMemoriesToServer(storyId) {
+
+    try {
+
+        await fetch(
+            `${API_BASE}/chats/${encodeURIComponent(storyId)}/memories`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    memories: getMemories(storyId)
+                })
+            }
+        );
+
+    } catch (error) {
+
+        /* Offline: localStorage stays the source of truth. */
+
+    }
+
+}
+
+function adoptServerMemories(
+    storyId,
+    serverMemories,
+    serverUpdatedAt
+) {
+
+    if (!storyId) {
+        return;
+    }
+
+    const localMemories = getMemories(storyId);
+    const serverStamp = Date.parse(serverUpdatedAt || "") || 0;
+    const localStamp = localMemoryStamp(storyId);
+
+    if (!serverMemories.length) {
+
+        /* Nothing on the server yet, push this browser's pins once. */
+
+        if (localMemories.length) {
+            scheduleMemorySync(storyId);
+        }
+
+        return;
+
+    }
+
+    /*
+     * A cleared localStorage has no stamp at all, so the server copy wins.
+     * Otherwise the newer side wins; after removing every pin the local
+     * stamp keeps the empty list from being overwritten.
+     */
+
+    const serverWins =
+        localStamp === 0 ||
+        (serverStamp > localStamp);
+
+    if (!serverWins) {
+
+        if (localStamp > serverStamp) {
+            scheduleMemorySync(storyId);
+        }
+
+        return;
+
+    }
+
+    saveMemories(serverMemories, storyId, { silent: true });
+
+    localStorage.setItem(
+        `veyra_memory_ts_${storyId}`,
+        serverUpdatedAt || new Date().toISOString()
+    );
+
+    if (storyId !== currentStoryId) {
+        return;
+    }
+
+    renderMemoryPanel();
+
+    if (chatMessages) {
+        chatMessages
+            .querySelectorAll(".message")
+            .forEach(messageEl => {
+
+                const pinned = serverMemories.some(
+                    item => item.id === messageEl.dataset.msgId
+                );
+
+                paintPin(messageEl, pinned);
+
+            });
+    }
 
 }
 

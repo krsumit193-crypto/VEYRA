@@ -35,6 +35,8 @@ public class ChatStore {
 
     static final int MAX_MESSAGES = 300;
     static final int MAX_TEXT_LENGTH = 4000;
+    static final int MAX_MEMORIES = 20;
+    static final int MAX_MEMORY_TEXT = 2000;
 
     private static final java.util.regex.Pattern STORY_ID =
             java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,64}");
@@ -65,7 +67,7 @@ public class ChatStore {
         StoredChat stored = chats.get(key);
 
         if (stored == null) {
-            return new StoredChat(key, null, List.of());
+            return new StoredChat(key, null, List.of(), List.of(), null);
         }
 
         return stored;
@@ -80,10 +82,49 @@ public class ChatStore {
 
         List<ChatMessage> cleaned = clean(messages);
 
+        StoredChat existing = chats.get(key);
+
+        /* Chat sync must not drop the pinned memories. */
+
+        List<ChatMemory> memories = existing == null
+                ? List.of()
+                : existing.getMemories();
+
+        String memoriesUpdatedAt = existing == null
+                ? null
+                : existing.getMemoriesUpdatedAt();
+
         StoredChat stored = new StoredChat(
                 key,
                 Instant.now().toString(),
-                cleaned
+                cleaned,
+                memories == null ? List.of() : memories,
+                memoriesUpdatedAt
+        );
+
+        chats.put(key, stored);
+        writeChats();
+
+        return stored;
+    }
+
+    public synchronized StoredChat saveMemories(
+            String storyId,
+            List<ChatMemory> memories
+    ) {
+
+        String key = requireStoryId(storyId);
+
+        StoredChat existing = chats.get(key);
+
+        StoredChat stored = new StoredChat(
+                key,
+                existing == null ? null : existing.getUpdatedAt(),
+                existing == null || existing.getMessages() == null
+                        ? List.of()
+                        : existing.getMessages(),
+                cleanMemories(memories),
+                Instant.now().toString()
         );
 
         chats.put(key, stored);
@@ -157,6 +198,48 @@ public class ChatStore {
         return cleaned;
     }
 
+    private List<ChatMemory> cleanMemories(List<ChatMemory> memories) {
+
+        if (memories == null || memories.isEmpty()) {
+            return List.of();
+        }
+
+        List<ChatMemory> cleaned = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+
+        for (ChatMemory source : memories) {
+
+            if (source == null || cleaned.size() >= MAX_MEMORIES) {
+                continue;
+            }
+
+            String id = trim(source.getId(), 80);
+
+            /* Duplicate ids would render twice in the panel. */
+
+            if (id.isBlank() || !seen.add(id)) {
+                continue;
+            }
+
+            ChatMemory memory = new ChatMemory();
+
+            memory.setId(id);
+            memory.setType(
+                    "user".equals(source.getType()) ? "user" : "ai"
+            );
+            memory.setText(trim(source.getText(), MAX_MEMORY_TEXT));
+            memory.setAction(trim(source.getAction(), 600));
+
+            if (memory.getText().isBlank()) {
+                continue;
+            }
+
+            cleaned.add(memory);
+        }
+
+        return cleaned;
+    }
+
     private String trim(String value, int limit) {
 
         if (value == null) {
@@ -220,6 +303,8 @@ public class ChatStore {
         private String storyId;
         private String updatedAt;
         private List<ChatMessage> messages;
+        private List<ChatMemory> memories;
+        private String memoriesUpdatedAt;
 
         public StoredChat() {
         }
@@ -229,9 +314,21 @@ public class ChatStore {
                 String updatedAt,
                 List<ChatMessage> messages
         ) {
+            this(storyId, updatedAt, messages, List.of(), null);
+        }
+
+        public StoredChat(
+                String storyId,
+                String updatedAt,
+                List<ChatMessage> messages,
+                List<ChatMemory> memories,
+                String memoriesUpdatedAt
+        ) {
             this.storyId = storyId;
             this.updatedAt = updatedAt;
             this.messages = messages;
+            this.memories = memories;
+            this.memoriesUpdatedAt = memoriesUpdatedAt;
         }
 
         public String getStoryId() {
@@ -256,6 +353,22 @@ public class ChatStore {
 
         public void setMessages(List<ChatMessage> messages) {
             this.messages = messages;
+        }
+
+        public List<ChatMemory> getMemories() {
+            return memories;
+        }
+
+        public void setMemories(List<ChatMemory> memories) {
+            this.memories = memories;
+        }
+
+        public String getMemoriesUpdatedAt() {
+            return memoriesUpdatedAt;
+        }
+
+        public void setMemoriesUpdatedAt(String memoriesUpdatedAt) {
+            this.memoriesUpdatedAt = memoriesUpdatedAt;
         }
     }
 

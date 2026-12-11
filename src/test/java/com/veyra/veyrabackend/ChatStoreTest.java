@@ -133,4 +133,87 @@ class ChatStoreTest {
                 () -> chatStore.save("", List.of())
         );
     }
+
+    private ChatMemory memory(String id, String text) {
+
+        ChatMemory memory = new ChatMemory();
+        memory.setId(id);
+        memory.setType("user");
+        memory.setText(text);
+        memory.setAction("");
+
+        return memory;
+    }
+
+    @Test
+    void savesAndReloadsPinnedMemories() {
+
+        store().saveMemories(
+                "story1",
+                List.of(
+                        memory("m1", "She loves the rain."),
+                        memory("m2", "Her brother is in Pune.")
+                )
+        );
+
+        ChatStore.StoredChat loaded = store().get("story1");
+
+        assertNotNull(loaded.getMemoriesUpdatedAt());
+        assertEquals(2, loaded.getMemories().size());
+        assertEquals("She loves the rain.", loaded.getMemories().get(0).getText());
+        assertEquals("m2", loaded.getMemories().get(1).getId());
+    }
+
+    @Test
+    void savingMessagesKeepsPinnedMemories() {
+
+        ChatStore chatStore = store();
+
+        chatStore.saveMemories("story1", List.of(memory("m1", "Rain.")));
+        chatStore.save("story1", List.of(message("m2", "hello")));
+
+        ChatStore.StoredChat loaded = chatStore.get("story1");
+
+        assertEquals(1, loaded.getMemories().size());
+        assertEquals("Rain.", loaded.getMemories().get(0).getText());
+        assertEquals(1, loaded.getMessages().size());
+    }
+
+    @Test
+    void capsDedupesAndCleansMemories() {
+
+        ChatMemory longMemory = memory(
+                "m1",
+                "a".repeat(ChatStore.MAX_MEMORY_TEXT + 40)
+        );
+
+        List<ChatMemory> memories = new ArrayList<>();
+        memories.add(longMemory);
+        memories.add(memory("m1", "duplicate id"));
+        memories.add(memory(" " , "blank id"));
+        memories.add(memory("m2", "   "));
+
+        for (int i = 0; i < ChatStore.MAX_MEMORIES + 5; i++) {
+            memories.add(memory("extra" + i, "line " + i));
+        }
+
+        ChatStore.StoredChat saved = store().saveMemories("story1", memories);
+
+        assertEquals(ChatStore.MAX_MEMORIES, saved.getMemories().size());
+        assertEquals(
+                ChatStore.MAX_MEMORY_TEXT,
+                saved.getMemories().get(0).getText().length()
+        );
+    }
+
+    @Test
+    void deletingAChatRemovesItsMemories() {
+
+        ChatStore chatStore = store();
+
+        chatStore.saveMemories("story1", List.of(memory("m1", "Rain.")));
+        chatStore.delete("story1");
+
+        assertTrue(chatStore.get("story1").getMemories().isEmpty());
+    }
 }
