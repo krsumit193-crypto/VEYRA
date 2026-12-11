@@ -7,54 +7,78 @@
 
 > Meet someone who remembers.
 
-VEYRA is an AI story-chat app. Pick a world, step into the scene, and talk to a character who remembers what you said.
+VEYRA is an AI story-chat app. Pick a world, step into the scene, and talk to a
+character who remembers what you said.
 
-It is a single Spring Boot app: the Java backend serves the frontend, exposes the story catalog, and talks to OpenRouter for character replies.
+It is a single Spring Boot app: the Java backend serves the frontend, exposes the
+story catalog, and talks to OpenRouter for character replies. There is no account,
+no database server and no build step for the frontend — just open the page.
+
+### What makes it feel different
+
+- **She remembers.** Pin any line to story memory and it is injected into later
+  prompts. Pins are saved in the browser *and* in `data/chats.json`, so clearing
+  site data no longer wipes them.
+- **Scene-first replies.** Every answer is a short italic narration, then dialogue,
+  then an emotion — not a plain chatbot paragraph.
+- **It keeps living.** A new persona, with its own portrait, is generated every
+  night at 11 PM IST and joins the catalog automatically.
+- **Your chat survives.** Conversations are stored locally and on the server; the
+  newer copy wins on open, and the two are merged by message id.
 
 ---
 
 ## ✨ Features
 
-- 🏠 Cinematic home page: rotating story spotlight, tonight's picks and a "pick up where you left off" rail
-- 💬 AI-powered roleplay chat with per-story characters
-- 🎭 18 story worlds, each with its own persona, setting and scenario
-- 🗂️ Sections: **Top 5**, **Romance**, **Mystery**, **Drama**, **Thriller**, **Late Night** — every story belongs to exactly one section
-- 📄 Hash-routed pages (Home / Stories / Create / About) with genre tabs inside Stories, instead of one long scroll page
-- 🌙 One brand-new persona, with its own generated portrait, added automatically every day at 11 PM IST
-- 🌐 English, Hindi & Hinglish replies (language selector in the chat header, remembered across reloads)
-- 🔎 Search across the story catalog by title, hook or genre
-- ⭐ Save stories as bookmarks and filter them from the **Saved** tab
-- 🕘 "Last activity" meta on every story card (message count + time)
-- 😊 Emoji picker
-- ⏱️ Message timestamps and ✓✓ read indicators
-- ⌨️ Typing indicator and retry on failure
-- 💾 Chat history saved per story in `localStorage`, and synced to `data/chats.json` on the server so it survives a browser reset
-- 🎚️ Reply length selector (Short / Normal / Long) with matching server prompts
-- 📋 One-tap reply copy + full transcript copy / download as `.txt`
-- 🧹 Clear-chat action tucked into the header menu
-- 🌈 Recent mood trail (last six emotions) beside the header
-- 🧵 Auto-growing multiline composer (Enter sends, Shift+Enter adds a line)
-- 🔎 In-chat search with `Ctrl+F`, match counter and previous/next jumping
-- 💬 Follow-up suggestion chips after every reply, for one-tap continuation
-- ❤️ Per-message emoji reactions, saved together with the conversation
-- ⌨️ Typewriter reveal for new replies (skipped when reduced motion is on)
-- 🗨️ Double-click any message to quote it straight into the composer
-- 🎙️ Voice input via the Web Speech API (mic button, live transcript, graceful fallback)
-- 🔊 Read-aloud for any reply with `SpeechSynthesis`, tap again to stop
-- 📌 Pin messages to story memory, and she keeps those details in later replies
-- 🎛️ Tone picker (Flirty / Playful / Soft / Bold / Moody) that shapes the next reply
-- 🧾 One-tap story recap: message counts, top moods, last lines and pinned memory
-- 🧠 Human-texture prompt: reactions before answers, casual Hinglish, no AI-speak, anti-repetition rules
-- 📱 Responsive dark UI
+### 💬 Chat & persona
+
+- AI roleplay chat with a separate persona, setting and scenario per story
+- 18 bundled story worlds, plus one new persona generated every day
+- English, Hindi and Hinglish replies (language selector in the chat header)
+- Reply length selector (Short / Normal / Long) with matching server prompts
+- Tone picker (Flirty / Playful / Soft / Bold / Moody) that shapes the next reply
+- Emoji picker, message timestamps and ✓✓ read indicators
+- Typing indicator with retry on failure
+- Quote any message by double-clicking it
+- Follow-up suggestion chips after every reply
+- Per-message emoji reactions, saved with the conversation
+- Voice input via the Web Speech API (mic button, live transcript, graceful fallback)
+- Read-aloud for any reply with `SpeechSynthesis`, tap again to stop
+- Typewriter reveal for new replies (skipped when reduced motion is on)
+
+### 🧠 Memory & continuity
+
+- **Story memory pins** — pin a message, and she keeps that detail in later replies
+  (up to 8 pins are used in the prompt, 20 are stored)
+- Pins are persisted server-side and restored after a browser reset
+- One-tap **story recap**: message counts, top moods, last lines and pinned memory
+- Recent **mood trail** (last six emotions) beside the chat header
+- Conversations saved per story in `localStorage` and synced to `data/chats.json`
+- `Clear chat` removes the local copy, the server copy and its pins
+- Full transcript copy, or download the chat as `.txt`
+
+### 🏠 Home & catalog
+
+- Cinematic home page with a rotating story spotlight, "Tonight's picks" and a
+  "Pick up where you left off" rail
+- Sections: **Top 5**, **Romance**, **Mystery**, **Drama**, **Thriller**, **Late Night**
+- Hash-routed pages — Home / Stories / Create / About — instead of one long scroll
+- Genre tabs inside Stories, plus search by title, hook or genre
+- Save stories as bookmarks and filter them from the **Saved** tab
+- "Last activity" meta on every card (message count + time)
+- Auto-growing multiline composer (Enter sends, Shift+Enter adds a line)
+- In-chat search with `Ctrl+F`, match counter and previous/next jumping
+- Responsive dark UI that respects `prefers-reduced-motion`
 
 ---
 
 ## 🧱 Tech stack
 
 - **Java 21** + **Spring Boot 4**
-- `RestClient` → OpenRouter chat completions
-- Plain HTML / CSS / JavaScript frontend served from `src/main/resources/static`
-- Maven (wrapper included)
+- `RestClient` → OpenRouter chat completions and image generation
+- Plain HTML / CSS / JavaScript served from `src/main/resources/static`
+- Maven wrapper included
+- File-backed storage (`data/*.json`) — no database to install
 
 ---
 
@@ -63,8 +87,10 @@ It is a single Spring Boot app: the Java backend serves the frontend, exposes th
 ```
 pom.xml
 src/main/java/com/veyra/veyrabackend/
-  ChatController.java     POST /chat
+  ChatController.java     POST /chat, GET/POST/DELETE /chats/{storyId}
   ChatService.java        prompt building + OpenRouter call + response parsing
+  ChatStore.java          data/chats.json: messages + pinned memories
+  ChatMemory.java         pinned-memory model
   StoryController.java    GET /stories, POST /stories/daily
   StoryCatalog.java       bundled catalog + generated stories from data/
   Story.java              story + persona model
@@ -78,9 +104,16 @@ src/main/resources/
   application.properties  config
   stories.json            bundled story catalog (source of truth)
   static/                 index.html, script.js, style.css, images/
+src/test/java/com/veyra/veyrabackend/
+  ChatStoreTest.java      persistence, caps, id validation, deletes
+  ChatServiceTest.java    prompt blocks, parsing, tone and memory handling
+  DailyStoryTest.java
+  DailyStoryJobTest.java
+  VeyraBackendApplicationTests.java
 data/                     created at runtime (gitignored)
   stories.json            daily generated stories
   images/                 daily generated portraits
+  chats.json              saved conversations + pins
 ```
 
 ---
@@ -90,23 +123,25 @@ data/                     created at runtime (gitignored)
 ### Prerequisites
 
 - JDK 21+
-- An [OpenRouter](https://openrouter.ai/) API key
+- An [OpenRouter](https://openrouter.ai/) API key (needed for replies and daily generation)
 
 ### Run
 
-```bash
-# Windows
-set OPENROUTER_API_KEY=your_key_here
+```powershell
+# Windows PowerShell
+$env:OPENROUTER_API_KEY="your_key_here"
+.\mvnw.cmd spring-boot:run
+```
 
+```bash
 # macOS / Linux
 export OPENROUTER_API_KEY=your_key_here
-
 ./mvnw spring-boot:run
 ```
 
-Open <http://localhost:8080>.
-
-The frontend is served by Spring Boot, so there is nothing else to start.
+Open <http://localhost:8080>. The frontend is served by Spring Boot, so there is
+nothing else to start. The catalog and UI load without a key; only replies and
+generated personas need one.
 
 ### Tests
 
@@ -114,7 +149,18 @@ The frontend is served by Spring Boot, so there is nothing else to start.
 ./mvnw test
 ```
 
-Every push and pull request runs the same suite in CI (`.github/workflows/ci.yml`).
+The suite has 58 tests. Every push and pull request runs it in CI
+(`.github/workflows/ci.yml`).
+
+### Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| `403 Key limit exceeded` | Raise the key's usage limit in OpenRouter, or use a key without a hard limit |
+| `429 free-models-per-day` | Free models are exhausted for today; wait or set a paid `OPENROUTER_MODEL` |
+| Replies come back empty | The free router picked a reasoning-only model; set `OPENROUTER_MODEL` to a concrete model |
+| Portrait is an SVG placeholder | Image generation failed (key limit/model); fix the key, then `POST /stories/avatars` |
+| A chat restarts from the opening line | Make sure the app can write to `VEYRA_DATA_DIR`, and that you open the same server URL |
 
 ---
 
@@ -130,22 +176,42 @@ Every push and pull request runs the same suite in CI (`.github/workflows/ci.yml
 | `veyra.data.dir` | `VEYRA_DATA_DIR` | `data` |
 | `veyra.admin.token` | `VEYRA_ADMIN_TOKEN` | empty (manual trigger disabled) |
 
-The data directory holds `stories.json` (daily-generated personas), `images/` (generated portraits) and `chats.json` (saved conversations). It is git-ignored; back it up if you want to keep the chats. Clearing browser site data no longer resets a conversation, because VEYRA reloads it from `chats.json` on the next open.
+The data directory holds `stories.json` (daily-generated personas), `images/`
+(generated portraits) and `chats.json` (saved conversations and pins). It is
+git-ignored; back it up if you want to keep the chats. Clearing browser site data
+no longer resets a conversation, because VEYRA reloads it from `chats.json` on the
+next open.
 
-`openrouter/free` is rate-limited. It also sometimes picks a reasoning-only model that
-spends the whole token budget thinking and returns an empty `content` field. VEYRA sends
-`reasoning: {"effort":"none"}` with every chat and story-generation request to avoid that;
-if replies still fail often, set `OPENROUTER_MODEL` to a paid/less busy model.
+`openrouter/free` is rate-limited. It also sometimes picks a reasoning-only model
+that spends the whole token budget thinking and returns an empty `content` field.
+VEYRA sends `reasoning: {"effort":"none"}` with every chat and story-generation
+request to avoid that; if replies still fail often, set `OPENROUTER_MODEL` to a
+paid/less busy model.
 
-Image generation needs a model that returns images (the default does). If it fails, VEYRA writes a local SVG portrait instead, so a story is never left without a picture.
+Image generation needs a model that returns images (the default does). If it fails,
+VEYRA writes a local SVG portrait instead, so a story is never left without a
+picture.
 
 ---
 
 ## 🔌 API
 
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness check |
+| `GET` | `/stories` | Public story catalog |
+| `POST` | `/stories/daily` | Generate today's persona (admin token) |
+| `POST` | `/stories/avatars` | Generate missing portraits (admin token) |
+| `POST` | `/chat` | Generate a persona reply |
+| `GET` | `/chats/{storyId}` | Saved conversation + pins |
+| `POST` | `/chats/{storyId}` | Save the conversation |
+| `POST` | `/chats/{storyId}/memories` | Save pinned memories |
+| `DELETE` | `/chats/{storyId}` | Remove the conversation and pins |
+
 ### `GET /stories`
 
-Returns the public story catalog used by the frontend. Persona, setting and scenario stay server-side and are not exposed.
+Returns the public story catalog used by the frontend. Persona, setting and
+scenario stay server-side and are not exposed.
 
 ```json
 [
@@ -172,11 +238,14 @@ with a **NEW TODAY** badge and shows it first in its section.
 
 ### `POST /stories/daily`
 
-Manual trigger for the daily generator. Requires `X-Veyra-Admin: <token>` matching `veyra.admin.token`; returns `403` when no token is configured.
+Manual trigger for the daily generator. Requires `X-Veyra-Admin: <token>` matching
+`veyra.admin.token`; returns `403` when no token is configured.
 
 ### `POST /stories/avatars`
 
-Regenerates portraits for every story that still uses a bundled placeholder. Same admin token. Use it once after adding an image key to fill the whole catalog with generated portraits.
+Regenerates portraits for every story that still uses a bundled placeholder. Same
+admin token. Use it once after adding an image key to fill the whole catalog with
+generated portraits.
 
 ### `POST /chat`
 
@@ -197,22 +266,27 @@ Regenerates portraits for every story that still uses a bundled placeholder. Sam
 ```
 
 `tone` accepts `auto` (default), `flirty`, `playful`, `soft`, `bold` or `moody`.
-`memories` is an optional list of pinned message snippets (max 8 are used), which are added to the system prompt as canon.
+`memories` is an optional list of pinned message snippets (max 8 are used), which
+are added to the system prompt as canon.
 
 Response:
 
 ```json
 {
   "action": "She looks up, a small smile forming.",
-  "reply": "Kuch nahi... tumhara wait kar rahi thi."
+  "reply": "Kuch nahi... tumhara wait kar rahi thi.",
+  "emotion": "soft"
 }
 ```
 
-`storyId` is preferred. `story` (title) is still accepted as a fallback for older clients.
+`storyId` is preferred. `story` (title) is still accepted as a fallback for older
+clients.
 
 ### `GET /chats/{storyId}`
 
-Returns the saved conversation for a story. The frontend calls this on open and merges it with the local copy, so a chat continues after the browser is closed or site data is cleared.
+Returns the saved conversation for a story. The frontend calls this on open and
+merges it with the local copy, so a chat continues after the browser is closed or
+site data is cleared.
 
 ```json
 {
@@ -228,17 +302,36 @@ Returns the saved conversation for a story. The frontend calls this on open and 
       "reaction": "",
       "time": "10:51 PM"
     }
-  ]
+  ],
+  "memories": [
+    {
+      "id": "m123",
+      "type": "ai",
+      "text": "finally tumne mujhe notice kia.",
+      "action": ""
+    }
+  ],
+  "memoriesUpdatedAt": "2026-12-09T14:53:02.100Z"
 }
 ```
 
+`memories` holds the pinned snippets (max 20). If the browser has no local pins, the
+server copy is restored, so clearing site data keeps them.
+
 ### `POST /chats/{storyId}`
 
-Saves the full conversation (last 300 messages, each text capped at 4000 chars). Body: `{ "messages": [ ... ] }`.
+Saves the full conversation (last 300 messages, each text capped at 4000 chars).
+Body: `{ "messages": [ ... ] }`. Pinned memories are kept as they are.
+
+### `POST /chats/{storyId}/memories`
+
+Replaces the pinned memories for a story. Body: `{ "memories": [ ... ] }`. Called
+when a message is pinned or unpinned, so a later chat sync never wipes them.
 
 ### `DELETE /chats/{storyId}`
 
-Removes the saved conversation. Used by **Clear chat**, which then stores only the opening line.
+Removes the saved conversation and its pinned memories. Used by **Clear chat**,
+which then stores only the opening line.
 
 ---
 
@@ -246,9 +339,12 @@ Removes the saved conversation. Used by **Clear chat**, which then stores only t
 
 Every day at **11:00 PM IST** `DailyStoryJob` runs:
 
-1. `DailyStoryService` asks the LLM for one new original story world (title, hook, opening line, persona, setting, scenario, and a one-line look description).
-2. It puts the story in the section with the fewest stories (**Romance**, **Mystery**, **Drama**, **Thriller** or **Late Night**).
-3. `AvatarService` generates a portrait and stores it in `data/images/`. If image generation fails, it writes an SVG portrait instead.
+1. `DailyStoryService` asks the LLM for one new original story world (title, hook,
+   opening line, persona, setting, scenario, and a one-line look description).
+2. It puts the story in the section with the fewest stories (**Romance**,
+   **Mystery**, **Drama**, **Thriller** or **Late Night**).
+3. `AvatarService` generates a portrait and stores it in `data/images/`. If image
+   generation fails, it writes an SVG portrait instead.
 4. The story is saved to `data/stories.json` and appears on the site immediately.
 
 If the app was closed at 11 PM, the next start catches up on the **missed days**, not
@@ -262,7 +358,8 @@ of retrying every remaining day. Change the schedule with `VEYRA_DAILY_CRON` and
 
 ## ➕ Adding a persona by hand
 
-Bundled stories live in **`src/main/resources/stories.json`**. Generated ones go to `data/stories.json` and are merged on top.
+Bundled stories live in **`src/main/resources/stories.json`**. Generated ones go to
+`data/stories.json` and are merged on top.
 
 1. Add a new entry under `"stories"` (for example `"story19"`).
 2. Fill in:
@@ -290,9 +387,31 @@ No frontend or Java changes are needed for a new persona.
 
 ---
 
+## 🔐 Privacy & data
+
+- No accounts, analytics or tracking. Everything runs on your machine.
+- Chat prompts (persona, recent history and pinned memories) are sent to OpenRouter
+  to generate the reply; nothing else leaves the app.
+- Browser state lives under `localStorage` keys `veyra_chat_*`, `veyra_chat_ts_*`,
+  `veyra_memory_*`, `veyra_memory_ts_*`, `veyra_saved_stories`, `veyra_language`,
+  `veyra_reply_length` and `veyra_tone`.
+- Server state lives in `data/` and is git-ignored. Delete `data/chats.json` to
+  forget every saved conversation.
+- API keys come from environment variables and are never committed.
+
+---
+
 ## 📝 Notes
 
-- Chat history lives in the browser (`localStorage`, key `veyra_chat_<storyId>`). There is no database.
-- The "More" (⋮) button clears the current conversation.
-- `data/` is gitignored: generated stories and portraits are runtime content, not source.
-- The Python/FastAPI prototype is no longer part of this repository. The Java backend is the only backend.
+- Chat history is file-backed, not in a SQL database: `localStorage` is the fast
+  local copy and `data/chats.json` is the durable one.
+- The **More** (⋮) button's clear action removes the current conversation and its pins.
+- `data/` is git-ignored: generated stories and portraits are runtime content, not source.
+- The Python/FastAPI prototype is no longer part of this repository. The Java backend
+  is the only backend.
+
+---
+
+## 📄 License
+
+MIT — see [LICENSE](LICENSE).
