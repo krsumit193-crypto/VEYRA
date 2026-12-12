@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="style.css?v=14">
 
 </head>
 
@@ -308,7 +308,15 @@
 
                 <!-- CHARACTER -->
 
-                <div class="chat-user">
+                <div
+                    class="chat-user"
+                    id="chatProfileTrigger"
+                    role="button"
+                    tabindex="0"
+                    title="View character profile"
+                    aria-label="View character profile"
+                    aria-haspopup="dialog"
+                >
 
 
                     <!-- Avatar will be added dynamically later -->
@@ -332,6 +340,8 @@
                         ></span>
 
                     </div>
+
+                    <span class="chat-user-chevron" aria-hidden="true">&rsaquo;</span>
 
                 </div>
 
@@ -740,6 +750,145 @@
             </div>
 
 
+            <!-- ================= CHARACTER PROFILE ================= -->
+
+            <div
+                id="profileSheet"
+                class="profile-sheet"
+                hidden
+            >
+
+                <div
+                    id="profileBackdrop"
+                    class="profile-backdrop"
+                ></div>
+
+                <div
+                    class="profile-card"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="profileTitle"
+                >
+
+                    <button
+                        id="profileClose"
+                        type="button"
+                        class="profile-close"
+                        aria-label="Close profile"
+                    >
+                        &#10005;
+                    </button>
+
+                    <div class="profile-head">
+
+                        <img
+                            id="profileAvatar"
+                            class="profile-avatar"
+                            src=""
+                            alt=""
+                        >
+
+                        <div class="profile-head-text">
+
+                            <p
+                                id="profileSection"
+                                class="profile-kicker"
+                            ></p>
+
+                            <h2 id="profileTitle"></h2>
+
+                            <p class="profile-online">
+                                <span class="profile-dot" aria-hidden="true"></span>
+                                <span id="profileStatus">Online</span>
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                    <p
+                        id="profileHook"
+                        class="profile-hook"
+                    ></p>
+
+                    <div
+                        id="profileGenres"
+                        class="profile-genres"
+                    ></div>
+
+                    <section
+                        id="profileAboutBlock"
+                        class="profile-block"
+                    >
+
+                        <h3 id="profileAboutHeading">
+                            About
+                        </h3>
+
+                        <p id="profileAbout"></p>
+
+                    </section>
+
+                    <section
+                        id="profileSettingBlock"
+                        class="profile-block"
+                    >
+
+                        <h3>
+                            The scene
+                        </h3>
+
+                        <p id="profileSetting"></p>
+
+                    </section>
+
+                    <section
+                        id="profileScenarioBlock"
+                        class="profile-block"
+                    >
+
+                        <h3>
+                            What's happening
+                        </h3>
+
+                        <p id="profileScenario"></p>
+
+                    </section>
+
+                    <p
+                        id="profileNoDetails"
+                        class="profile-empty"
+                        hidden
+                    >
+                        Profile details are not available right now.
+                    </p>
+
+                    <div class="profile-actions">
+
+                        <button
+                            id="profileSave"
+                            type="button"
+                            class="profile-save"
+                            aria-pressed="false"
+                        >
+                            &#9734; Save story
+                        </button>
+
+                        <button
+                            id="profileContinue"
+                            type="button"
+                            class="profile-continue"
+                        >
+                            Continue chat
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
         </section>
 
 
@@ -749,7 +898,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=13"></script>
+    <script src="script.js?v=14"></script>
 
 
 </body>

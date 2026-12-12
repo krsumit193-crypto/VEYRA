@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,6 +46,27 @@ public class StoryController {
                 .stream()
                 .map(story -> StorySummary.from(story, today))
                 .toList();
+    }
+
+    /**
+     * Character profile for the chat header. Includes the persona and scene
+     * description without exposing prompt-only fields.
+     */
+    @GetMapping("/{storyId}/profile")
+    public StoryProfile profile(
+            @PathVariable String storyId
+    ) {
+
+        Story story = storyCatalog.find(storyId, null);
+
+        if (story == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Story not found."
+            );
+        }
+
+        return StoryProfile.from(story);
     }
 
     /**

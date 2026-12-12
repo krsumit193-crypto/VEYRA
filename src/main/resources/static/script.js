@@ -71,6 +71,66 @@ const chatMessages =
 const scrollBottomBtn =
     document.getElementById("scrollBottomBtn");
 
+const chatProfileTrigger =
+    document.getElementById("chatProfileTrigger");
+
+const profileSheet =
+    document.getElementById("profileSheet");
+
+const profileBackdrop =
+    document.getElementById("profileBackdrop");
+
+const profileClose =
+    document.getElementById("profileClose");
+
+const profileAvatar =
+    document.getElementById("profileAvatar");
+
+const profileTitle =
+    document.getElementById("profileTitle");
+
+const profileSection =
+    document.getElementById("profileSection");
+
+const profileStatus =
+    document.getElementById("profileStatus");
+
+const profileHook =
+    document.getElementById("profileHook");
+
+const profileGenres =
+    document.getElementById("profileGenres");
+
+const profileAboutBlock =
+    document.getElementById("profileAboutBlock");
+
+const profileAboutHeading =
+    document.getElementById("profileAboutHeading");
+
+const profileAbout =
+    document.getElementById("profileAbout");
+
+const profileSettingBlock =
+    document.getElementById("profileSettingBlock");
+
+const profileSetting =
+    document.getElementById("profileSetting");
+
+const profileScenarioBlock =
+    document.getElementById("profileScenarioBlock");
+
+const profileScenario =
+    document.getElementById("profileScenario");
+
+const profileNoDetails =
+    document.getElementById("profileNoDetails");
+
+const profileSave =
+    document.getElementById("profileSave");
+
+const profileContinue =
+    document.getElementById("profileContinue");
+
 const backBtn =
     document.getElementById("backBtn");
 
@@ -2052,6 +2112,7 @@ function openStory(storyId) {
     clearSuggestions();
     closeReactionPops();
     stopReading();
+    closeProfile();
     setMemoryOpen(false);
     setRecapOpen(false);
 
@@ -2230,11 +2291,312 @@ if (backBtn) {
             closeChatSearch();
             clearSuggestions();
             closeReactionPops();
+            closeProfile();
 
         }
     );
 
 }
+
+/* =====================================================
+   VEYRA — CHARACTER PROFILE
+   ===================================================== */
+
+const storyProfiles = {};
+
+let profileStoryId = null;
+
+function paintSavedState(storyId) {
+
+    const savedNow = isStorySaved(storyId);
+
+    if (profileSave) {
+
+        profileSave.textContent = savedNow
+            ? "\u2605 Saved"
+            : "\u2606 Save story";
+
+        profileSave.setAttribute(
+            "aria-pressed",
+            savedNow ? "true" : "false"
+        );
+
+    }
+
+    document
+        .querySelectorAll(`.story-card[data-story-id="${storyId}"]`)
+        .forEach(card => {
+
+            card.classList.toggle("saved", savedNow);
+
+            const button = card.querySelector(".story-save");
+
+            if (!button) {
+                return;
+            }
+
+            button.textContent = savedNow ? "\u2605" : "\u2606";
+            button.title = savedNow
+                ? "Remove from saved"
+                : "Save story";
+            button.setAttribute(
+                "aria-pressed",
+                savedNow ? "true" : "false"
+            );
+
+        });
+
+}
+
+function fillProfileBasics(story) {
+
+    if (!story) {
+        return;
+    }
+
+    if (profileAvatar) {
+        profileAvatar.src = story.avatar || "";
+        profileAvatar.alt = `${story.title || "Character"} portrait`;
+    }
+
+    if (profileTitle) {
+        profileTitle.textContent = story.title || "Profile";
+    }
+
+    if (profileSection) {
+        profileSection.textContent = story.section || "";
+    }
+
+    if (profileStatus) {
+        profileStatus.textContent = story.status || "Online";
+    }
+
+    if (profileHook) {
+        profileHook.textContent = story.hook || "";
+    }
+
+    if (profileGenres) {
+
+        profileGenres.innerHTML = "";
+
+        (story.genres || []).forEach(genre => {
+
+            const chip = document.createElement("span");
+
+            chip.className = "profile-genre";
+            chip.textContent = genre;
+
+            profileGenres.appendChild(chip);
+
+        });
+
+    }
+
+    if (profileNoDetails) {
+        profileNoDetails.hidden = true;
+    }
+
+    paintSavedState(story.id);
+
+}
+
+function fillProfileDetails(profile) {
+
+    if (!profile) {
+        return;
+    }
+
+    const who = [profile.characterName, profile.characterAge]
+        .filter(Boolean)
+        .join(", ");
+
+    if (profileAboutBlock && profileAbout) {
+
+        const hasAbout = Boolean(
+            who || profile.personality
+        );
+
+        profileAboutBlock.hidden = !hasAbout;
+
+        if (hasAbout) {
+
+            profileAboutHeading.textContent = who
+                ? `About ${who}`
+                : "About";
+
+            profileAbout.textContent =
+                profile.personality || "";
+
+        }
+
+    }
+
+    if (profileSettingBlock && profileSetting) {
+
+        profileSettingBlock.hidden = !profile.setting;
+        profileSetting.textContent = profile.setting || "";
+
+    }
+
+    if (profileScenarioBlock && profileScenario) {
+
+        profileScenarioBlock.hidden = !profile.scenario;
+        profileScenario.textContent = profile.scenario || "";
+
+    }
+
+    if (profileNoDetails) {
+        profileNoDetails.hidden = Boolean(
+            profile.personality ||
+            profile.setting ||
+            profile.scenario
+        );
+    }
+
+}
+
+async function openProfile() {
+
+    const story = storiesData[currentStoryId];
+
+    if (!story || !profileSheet) {
+        return;
+    }
+
+    profileStoryId = currentStoryId;
+
+    fillProfileBasics(story);
+
+    profileSheet.hidden = false;
+    document.body.classList.add("profile-open");
+
+    if (profileClose) {
+        profileClose.focus();
+    }
+
+    if (storyProfiles[currentStoryId]) {
+        fillProfileDetails(storyProfiles[currentStoryId]);
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            `${API_BASE}/stories/${encodeURIComponent(currentStoryId)}/profile`
+        );
+
+        if (!response.ok) {
+            return;
+        }
+
+        const profile = await response.json();
+
+        storyProfiles[currentStoryId] = profile;
+
+        /* The reader may have closed the sheet while this was loading. */
+
+        if (
+            profileStoryId === currentStoryId &&
+            profileSheet &&
+            !profileSheet.hidden
+        ) {
+            fillProfileDetails(profile);
+        }
+
+    } catch (error) {
+
+        if (profileNoDetails && profileStoryId === currentStoryId) {
+            profileNoDetails.hidden = false;
+        }
+
+    }
+
+}
+
+function closeProfile() {
+
+    if (!profileSheet) {
+        return;
+    }
+
+    profileSheet.hidden = true;
+    document.body.classList.remove("profile-open");
+
+    profileStoryId = null;
+
+}
+
+if (chatProfileTrigger) {
+
+    chatProfileTrigger.addEventListener(
+        "click",
+        openProfile
+    );
+
+    chatProfileTrigger.addEventListener(
+        "keydown",
+        event => {
+
+            if (event.key === "Enter" || event.key === " ") {
+
+                event.preventDefault();
+                openProfile();
+
+            }
+
+        }
+    );
+
+}
+
+if (profileClose) {
+    profileClose.addEventListener("click", closeProfile);
+}
+
+if (profileBackdrop) {
+    profileBackdrop.addEventListener("click", closeProfile);
+}
+
+if (profileContinue) {
+    profileContinue.addEventListener("click", closeProfile);
+}
+
+if (profileSave) {
+
+    profileSave.addEventListener("click", () => {
+
+        if (!currentStoryId) {
+            return;
+        }
+
+        const savedNow = toggleStorySaved(currentStoryId);
+
+        paintSavedState(currentStoryId);
+
+        showToast(
+            savedNow
+                ? "Story saved \u2605"
+                : "Removed from saved"
+        );
+
+    });
+
+}
+
+document.addEventListener(
+    "keydown",
+    event => {
+
+        if (
+            event.key === "Escape" &&
+            profileSheet &&
+            !profileSheet.hidden
+        ) {
+            closeProfile();
+        }
+
+    }
+);
 
 /* =====================================================
    TYPING INDICATOR

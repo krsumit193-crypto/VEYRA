@@ -40,6 +40,8 @@ no database server and no build step for the frontend — just open the page.
 - Emoji picker, message timestamps and ✓✓ read indicators
 - Typing indicator with retry on failure
 - Quote any message by double-clicking it
+- Tap the chat header for a character profile: persona, personality, genres,
+  setting and the current scene
 - Follow-up suggestion chips after every reply
 - Per-message emoji reactions, saved with the conversation
 - Voice input via the Web Speech API (mic button, live transcript, graceful fallback)
@@ -101,6 +103,7 @@ src/main/java/com/veyra/veyrabackend/
   StoryCatalog.java       bundled catalog + generated stories from data/
   Story.java              story + persona model
   StorySummary.java       public shape returned by GET /stories
+  StoryProfile.java       public character profile for the chat header
   Persona.java
   DailyStoryJob.java      scheduler: one new persona every day at 11 PM
   DailyStoryService.java  writes the new persona with the LLM
@@ -157,7 +160,7 @@ generated personas need one.
 ./mvnw test
 ```
 
-The suite has 65 tests. Every push and pull request runs it in CI
+The suite has 67 tests. Every push and pull request runs it in CI
 (`.github/workflows/ci.yml`).
 
 ### Troubleshooting
@@ -208,6 +211,7 @@ picture.
 |---|---|---|
 | `GET` | `/health` | Liveness check |
 | `GET` | `/stories` | Public story catalog |
+| `GET` | `/stories/{storyId}/profile` | Character profile for the chat header |
 | `POST` | `/stories/daily` | Generate today's persona (admin token) |
 | `POST` | `/stories/avatars` | Generate missing portraits (admin token) |
 | `POST` | `/chat` | Generate a persona reply |
@@ -221,8 +225,8 @@ picture.
 
 ### `GET /stories`
 
-Returns the public story catalog used by the frontend. Persona, setting and
-scenario stay server-side and are not exposed.
+Returns the public story catalog used by the frontend. The list stays
+lightweight; persona and scene details load separately for the profile sheet.
 
 ```json
 [
@@ -246,6 +250,30 @@ scenario stay server-side and are not exposed.
 `createdOn` is the date the persona was generated. `newToday` is true only for the
 persona generated today in the configured daily zone; the frontend marks that card
 with a **NEW TODAY** badge and shows it first in its section.
+
+### `GET /stories/{storyId}/profile`
+
+Opens when the reader taps the chat header. Returns the character name, age,
+personality, setting and current scenario, while prompt-only fields (speech style,
+boundaries) stay server-side. Unknown ids return `404`.
+
+```json
+{
+  "id": "story1",
+  "title": "The Girl in Seat 27",
+  "avatar": "images/seat27.png",
+  "status": "Online",
+  "section": "Top 5",
+  "genres": ["Mystery", "Romance", "Drama"],
+  "hook": "She sits beside you every day, but you've never seen her face.",
+  "openingMessage": "finally tumne mujhe notice kia.",
+  "characterName": "Meera",
+  "characterAge": 21,
+  "personality": "Observant, quietly teasing, guarded at first but warm once she trusts you.",
+  "setting": "A quiet college classroom after the last lecture.",
+  "scenario": "You finally sit beside her and try to find out who she really is."
+}
+```
 
 ### `POST /stories/daily`
 

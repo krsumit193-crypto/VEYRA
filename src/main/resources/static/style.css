@@ -3045,3 +3045,364 @@ nav a.active {
         font-size: 24px;
     }
 }
+
+/* =====================================================
+   VEYRA - CHARACTER PROFILE
+   ===================================================== */
+
+.chat-user {
+    cursor: pointer;
+
+    margin-left: -6px;
+    padding: 6px 10px 6px 6px;
+
+    border-radius: 14px;
+
+    transition: background 0.18s ease;
+}
+
+.chat-user:hover,
+.chat-user:focus-visible {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.chat-user:focus-visible {
+    outline: 2px solid rgba(255, 79, 154, 0.62);
+    outline-offset: 2px;
+}
+
+.chat-user-chevron {
+    margin-left: 2px;
+
+    color: rgba(255, 255, 255, 0.34);
+
+    font-size: 22px;
+    line-height: 1;
+
+    transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.chat-user:hover .chat-user-chevron,
+.chat-user:focus-visible .chat-user-chevron {
+    color: #ff8fc4;
+    transform: translateX(2px);
+}
+
+body.profile-open {
+    overflow: hidden;
+}
+
+.profile-sheet {
+    position: fixed;
+    inset: 0;
+
+    z-index: 3000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+}
+
+.profile-sheet[hidden] {
+    display: none;
+}
+
+.profile-backdrop {
+    position: absolute;
+    inset: 0;
+
+    background: rgba(5, 5, 10, 0.72);
+
+    backdrop-filter: blur(6px);
+}
+
+.profile-card {
+    position: relative;
+
+    width: min(460px, 100%);
+    max-height: min(86vh, 720px);
+
+    overflow-y: auto;
+
+    padding: 26px;
+
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 22px;
+
+    background:
+        radial-gradient(circle at 12% 0%, rgba(255, 79, 154, 0.13), transparent 42%),
+        linear-gradient(160deg, rgba(32, 26, 36, 0.99), rgba(18, 17, 25, 0.99));
+
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.62);
+
+    animation: profile-in 0.22s ease-out;
+}
+
+@keyframes profile-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.profile-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+
+    width: 34px;
+    height: 34px;
+
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 50%;
+
+    background: rgba(255, 255, 255, 0.05);
+    color: #d9d2e4;
+
+    font-size: 14px;
+
+    cursor: pointer;
+
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.profile-close:hover,
+.profile-close:focus-visible {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.profile-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    padding-right: 36px;
+}
+
+.profile-avatar {
+    flex: 0 0 auto;
+
+    width: 78px;
+    height: 78px;
+
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 20px;
+
+    background: #15131a;
+
+    object-fit: cover;
+}
+
+.profile-kicker {
+    margin: 0 0 4px;
+
+    color: #ff8fc4;
+
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.profile-head-text h2 {
+    margin: 0;
+
+    font-size: 24px;
+    line-height: 1.2;
+    letter-spacing: -0.4px;
+}
+
+.profile-online {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    margin: 7px 0 0;
+
+    color: #52d88b;
+
+    font-size: 13px;
+}
+
+.profile-dot {
+    width: 8px;
+    height: 8px;
+
+    border-radius: 50%;
+
+    background: #52d88b;
+
+    box-shadow: 0 0 10px rgba(82, 216, 139, 0.75);
+}
+
+.profile-hook {
+    margin: 18px 0 0;
+
+    color: #cfc7da;
+
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.profile-genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+
+    margin-top: 14px;
+}
+
+.profile-genre {
+    padding: 5px 10px;
+
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+
+    background: rgba(255, 255, 255, 0.05);
+
+    color: #bdb6c9;
+
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.profile-block {
+    margin-top: 20px;
+    padding-top: 16px;
+
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.profile-block[hidden],
+.profile-empty[hidden] {
+    display: none;
+}
+
+.profile-block h3 {
+    margin: 0 0 7px;
+
+    color: #9d95ab;
+
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.profile-block p {
+    margin: 0;
+
+    color: #e5dfee;
+
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.profile-empty {
+    margin: 18px 0 0;
+
+    color: #9d95ab;
+
+    font-size: 13px;
+}
+
+.profile-actions {
+    display: flex;
+    gap: 10px;
+
+    margin-top: 24px;
+}
+
+.profile-save,
+.profile-continue {
+    flex: 1;
+
+    padding: 12px 14px;
+
+    border-radius: 12px;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.profile-save {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+
+    background: transparent;
+    color: #ffffff;
+}
+
+.profile-continue {
+    border: none;
+
+    background: linear-gradient(135deg, #ff4f9a, #9b5cff);
+    color: #ffffff;
+}
+
+.profile-save:hover,
+.profile-continue:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 560px) {
+    .profile-sheet {
+        align-items: flex-end;
+
+        padding: 0;
+    }
+
+    .profile-card {
+        width: 100%;
+        max-height: 88vh;
+
+        padding: 22px 20px calc(26px + env(safe-area-inset-bottom));
+
+        border-radius: 22px 22px 0 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .profile-card {
+        animation: none;
+    }
+}
+
+.profile-card {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    overscroll-behavior: contain;
+}
+
+.profile-card::-webkit-scrollbar {
+    width: 8px;
+}
+
+.profile-card::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.profile-card::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+
+    background: rgba(255, 255, 255, 0.18);
+    background-clip: padding-box;
+}
+
+.chat-user h2 {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
