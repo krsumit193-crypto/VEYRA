@@ -1247,6 +1247,13 @@ nav a.active {
     white-space: pre-wrap;
 }
 
+/* Actions written inline inside a reply */
+.message-text .inline-action {
+    color: #b9a0ff;
+    font-style: italic;
+    opacity: 0.9;
+}
+
 /* AI spoken dialogue */
 .ai-message .message-text {
     color: #f5f5f7;

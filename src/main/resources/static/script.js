@@ -1537,8 +1537,16 @@ if (
 
            text.classList.add("message-text");
 
-        text.textContent =
-            messageData.text;
+        if (messageData.type === "ai") {
+
+            renderMessageText(text, messageData.text);
+
+        } else {
+
+            text.textContent =
+                messageData.text;
+
+        }
 
         message.appendChild(
             text
@@ -4142,6 +4150,81 @@ function renderSuggestions(emotion) {
    VEYRA — TYPEWRITER REVEAL
    ===================================================== */
 
+/* =====================================================
+   VEYRA — INLINE ACTIONS
+   Bracketed or asterisk asides inside a reply get the
+   same narration style as the action line above it.
+   ===================================================== */
+
+const INLINE_NOTE_PATTERN =
+    /\[[^\[\]\n]*\]|\*[^*\n]+\*/g;
+
+function splitInlineNotes(text) {
+
+    const source = String(text || "");
+    const parts = [];
+
+    let lastIndex = 0;
+    let match;
+
+    INLINE_NOTE_PATTERN.lastIndex = 0;
+
+    while ((match = INLINE_NOTE_PATTERN.exec(source)) !== null) {
+
+        if (match.index > lastIndex) {
+            parts.push({
+                note: false,
+                text: source.slice(lastIndex, match.index)
+            });
+        }
+
+        parts.push({ note: true, text: match[0] });
+
+        lastIndex = match.index + match[0].length;
+
+    }
+
+    if (lastIndex < source.length) {
+        parts.push({
+            note: false,
+            text: source.slice(lastIndex)
+        });
+    }
+
+    return parts;
+
+}
+
+function renderMessageText(textEl, text) {
+
+    if (!textEl) {
+        return;
+    }
+
+    textEl.textContent = "";
+
+    splitInlineNotes(text).forEach(part => {
+
+        if (!part.text) {
+            return;
+        }
+
+        if (!part.note) {
+            textEl.appendChild(document.createTextNode(part.text));
+            return;
+        }
+
+        const note = document.createElement("span");
+
+        note.className = "inline-action";
+        note.textContent = part.text;
+
+        textEl.appendChild(note);
+
+    });
+
+}
+
 function typeOutMessage(textEl, fullText, onDone) {
 
     if (!textEl) {
@@ -4160,7 +4243,7 @@ function typeOutMessage(textEl, fullText, onDone) {
 
     if (reduceMotion || !fullText) {
 
-        textEl.textContent = fullText || "";
+        renderMessageText(textEl, fullText || "");
 
         if (onDone) {
             onDone();
@@ -4181,7 +4264,7 @@ function typeOutMessage(textEl, fullText, onDone) {
     const step = () => {
 
         shown = Math.min(chars.length, shown + chunk);
-        textEl.textContent = chars.slice(0, shown).join("");
+        renderMessageText(textEl, chars.slice(0, shown).join(""));
 
         if (chatMessages) {
             chatMessages.scrollTop = chatMessages.scrollHeight;
