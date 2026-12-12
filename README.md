@@ -61,11 +61,14 @@ no database server and no build step for the frontend — just open the page.
 
 - Cinematic home page with a rotating story spotlight, "Tonight's picks" and a
   "Pick up where you left off" rail
+- The continue rail sorts by real recency and falls back to the server copy, so it
+  still fills after a browser reset
 - Sections: **Top 5**, **Romance**, **Mystery**, **Drama**, **Thriller**, **Late Night**
 - Hash-routed pages — Home / Stories / Create / About — instead of one long scroll
 - Genre tabs inside Stories, plus search by title, hook or genre
 - Save stories as bookmarks and filter them from the **Saved** tab
-- "Last activity" meta on every card (message count + time)
+- Bookmarks are synced to `data/bookmarks.json`, so saved stories survive a reset
+- "Last activity" meta on every card (message count + relative time)
 - Auto-growing multiline composer (Enter sends, Shift+Enter adds a line)
 - In-chat search with `Ctrl+F`, match counter and previous/next jumping
 - Responsive dark UI that respects `prefers-reduced-motion`
@@ -91,6 +94,8 @@ src/main/java/com/veyra/veyrabackend/
   ChatService.java        prompt building + OpenRouter call + response parsing
   ChatStore.java          data/chats.json: messages + pinned memories
   ChatMemory.java         pinned-memory model
+  BookmarkStore.java      data/bookmarks.json: saved story ids
+  BookmarkController.java GET/PUT /bookmarks
   StoryController.java    GET /stories, POST /stories/daily
   StoryCatalog.java       bundled catalog + generated stories from data/
   Story.java              story + persona model
@@ -107,6 +112,7 @@ src/main/resources/
 src/test/java/com/veyra/veyrabackend/
   ChatStoreTest.java      persistence, caps, id validation, deletes
   ChatServiceTest.java    prompt blocks, parsing, tone and memory handling
+  BookmarkStoreTest.java  saved-story persistence and sanitization
   DailyStoryTest.java
   DailyStoryJobTest.java
   VeyraBackendApplicationTests.java
@@ -114,6 +120,7 @@ data/                     created at runtime (gitignored)
   stories.json            daily generated stories
   images/                 daily generated portraits
   chats.json              saved conversations + pins
+  bookmarks.json          saved story ids
 ```
 
 ---
@@ -149,7 +156,7 @@ generated personas need one.
 ./mvnw test
 ```
 
-The suite has 58 tests. Every push and pull request runs it in CI
+The suite has 65 tests. Every push and pull request runs it in CI
 (`.github/workflows/ci.yml`).
 
 ### Troubleshooting
@@ -177,10 +184,10 @@ The suite has 58 tests. Every push and pull request runs it in CI
 | `veyra.admin.token` | `VEYRA_ADMIN_TOKEN` | empty (manual trigger disabled) |
 
 The data directory holds `stories.json` (daily-generated personas), `images/`
-(generated portraits) and `chats.json` (saved conversations and pins). It is
-git-ignored; back it up if you want to keep the chats. Clearing browser site data
-no longer resets a conversation, because VEYRA reloads it from `chats.json` on the
-next open.
+(generated portraits), `chats.json` (saved conversations and pins) and
+`bookmarks.json` (saved story ids). It is git-ignored; back it up if you want to
+keep the chats. Clearing browser site data no longer resets a conversation or the
+Saved tab, because VEYRA reloads both from the server on the next open.
 
 `openrouter/free` is rate-limited. It also sometimes picks a reasoning-only model
 that spends the whole token budget thinking and returns an empty `content` field.
@@ -203,10 +210,13 @@ picture.
 | `POST` | `/stories/daily` | Generate today's persona (admin token) |
 | `POST` | `/stories/avatars` | Generate missing portraits (admin token) |
 | `POST` | `/chat` | Generate a persona reply |
+| `GET` | `/chats` | Chat summaries for the home rails |
 | `GET` | `/chats/{storyId}` | Saved conversation + pins |
 | `POST` | `/chats/{storyId}` | Save the conversation |
 | `POST` | `/chats/{storyId}/memories` | Save pinned memories |
 | `DELETE` | `/chats/{storyId}` | Remove the conversation and pins |
+| `GET` | `/bookmarks` | Saved story ids |
+| `PUT` | `/bookmarks` | Replace saved story ids |
 
 ### `GET /stories`
 
@@ -282,6 +292,24 @@ Response:
 `storyId` is preferred. `story` (title) is still accepted as a fallback for older
 clients.
 
+### `GET /chats`
+
+Returns one summary per saved conversation, newest first. The home rail and the
+per-card last-activity label use this when the browser has no local chat copy.
+
+```json
+[
+  {
+    "storyId": "story1",
+    "updatedAt": "2026-12-09T14:53:01.580Z",
+    "messageCount": 12,
+    "lastText": "finally tumne mujhe notice kia.",
+    "lastType": "ai",
+    "lastTime": "10:51 PM"
+  }
+]
+```
+
 ### `GET /chats/{storyId}`
 
 Returns the saved conversation for a story. The frontend calls this on open and
@@ -332,6 +360,22 @@ when a message is pinned or unpinned, so a later chat sync never wipes them.
 
 Removes the saved conversation and its pinned memories. Used by **Clear chat**,
 which then stores only the opening line.
+
+### `GET /bookmarks`
+
+Returns the saved story ids and the time they last changed.
+
+```json
+{
+  "storyIds": ["story1", "story4"],
+  "updatedAt": "2026-12-09T14:53:02.100Z"
+}
+```
+
+### `PUT /bookmarks`
+
+Replaces the saved story ids. Body: `{ "storyIds": [ ... ] }`. Ids are deduped,
+validated and capped at 100.
 
 ---
 
@@ -393,10 +437,10 @@ No frontend or Java changes are needed for a new persona.
 - Chat prompts (persona, recent history and pinned memories) are sent to OpenRouter
   to generate the reply; nothing else leaves the app.
 - Browser state lives under `localStorage` keys `veyra_chat_*`, `veyra_chat_ts_*`,
-  `veyra_memory_*`, `veyra_memory_ts_*`, `veyra_saved_stories`, `veyra_language`,
-  `veyra_reply_length` and `veyra_tone`.
+  `veyra_memory_*`, `veyra_memory_ts_*`, `veyra_saved_stories`, `veyra_saved_ts`,
+  `veyra_language`, `veyra_reply_length` and `veyra_tone`.
 - Server state lives in `data/` and is git-ignored. Delete `data/chats.json` to
-  forget every saved conversation.
+  forget every saved conversation, and `data/bookmarks.json` to clear saved stories.
 - API keys come from environment variables and are never committed.
 
 ---

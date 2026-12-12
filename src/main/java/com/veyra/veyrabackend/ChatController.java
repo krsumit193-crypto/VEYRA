@@ -40,6 +40,14 @@ public class ChatController {
         return chatStore.get(storyId);
     }
 
+    /**
+     * Summaries for the home "continue" rail and per-card last activity.
+     */
+    @GetMapping("/chats")
+    public List<ChatStore.ChatSummary> listChats() {
+        return chatStore.list();
+    }
+
     @PostMapping("/chats/{storyId}")
     public ChatStore.StoredChat saveChat(
             @PathVariable String storyId,

@@ -146,6 +146,46 @@ public class ChatStore {
         return true;
     }
 
+    /**
+     * Lightweight summaries for the home rails, so the frontend can offer
+     * "continue" entries even when this browser has no local chat copy.
+     */
+    public synchronized List<ChatSummary> list() {
+
+        List<ChatSummary> summaries = new ArrayList<>();
+
+        for (StoredChat stored : chats.values()) {
+
+            if (stored == null
+                    || stored.getMessages() == null
+                    || stored.getMessages().isEmpty()) {
+                continue;
+            }
+
+            ChatMessage last =
+                    stored.getMessages().get(stored.getMessages().size() - 1);
+
+            summaries.add(new ChatSummary(
+                    stored.getStoryId(),
+                    stored.getUpdatedAt(),
+                    stored.getMessages().size(),
+                    last.getText(),
+                    last.getType(),
+                    last.getTime()
+            ));
+        }
+
+        summaries.sort((left, right) -> {
+
+            String a = left.getUpdatedAt() == null ? "" : left.getUpdatedAt();
+            String b = right.getUpdatedAt() == null ? "" : right.getUpdatedAt();
+
+            return b.compareTo(a);
+        });
+
+        return summaries;
+    }
+
     private String requireStoryId(String storyId) {
 
         if (storyId == null || !STORY_ID.matcher(storyId).matches()) {
@@ -295,6 +335,83 @@ public class ChatStore {
                     "Could not save chats to " + dataFile,
                     e
             );
+        }
+    }
+
+    public static class ChatSummary {
+
+        private String storyId;
+        private String updatedAt;
+        private int messageCount;
+        private String lastText;
+        private String lastType;
+        private String lastTime;
+
+        public ChatSummary() {
+        }
+
+        public ChatSummary(
+                String storyId,
+                String updatedAt,
+                int messageCount,
+                String lastText,
+                String lastType,
+                String lastTime
+        ) {
+            this.storyId = storyId;
+            this.updatedAt = updatedAt;
+            this.messageCount = messageCount;
+            this.lastText = lastText;
+            this.lastType = lastType;
+            this.lastTime = lastTime;
+        }
+
+        public String getStoryId() {
+            return storyId;
+        }
+
+        public void setStoryId(String storyId) {
+            this.storyId = storyId;
+        }
+
+        public String getUpdatedAt() {
+            return updatedAt;
+        }
+
+        public void setUpdatedAt(String updatedAt) {
+            this.updatedAt = updatedAt;
+        }
+
+        public int getMessageCount() {
+            return messageCount;
+        }
+
+        public void setMessageCount(int messageCount) {
+            this.messageCount = messageCount;
+        }
+
+        public String getLastText() {
+            return lastText;
+        }
+
+        public void setLastText(String lastText) {
+            this.lastText = lastText;
+        }
+
+        public String getLastType() {
+            return lastType;
+        }
+
+        public void setLastType(String lastType) {
+            this.lastType = lastType;
+        }
+
+        public String getLastTime() {
+            return lastTime;
+        }
+
+        public void setLastTime(String lastTime) {
+            this.lastTime = lastTime;
         }
     }
 

@@ -216,4 +216,41 @@ class ChatStoreTest {
 
         assertTrue(chatStore.get("story1").getMemories().isEmpty());
     }
+
+    @Test
+    void listsChatsNewestFirstWithSummaries() throws Exception {
+
+        ChatStore chatStore = store();
+
+        chatStore.save(
+                "story1",
+                List.of(
+                        message("m1", "hello"),
+                        message("m2", "kaise ho?")
+                )
+        );
+
+        Thread.sleep(10);
+
+        chatStore.save("story2", List.of(message("m3", "good night")));
+
+        List<ChatStore.ChatSummary> summaries = chatStore.list();
+
+        assertEquals(2, summaries.size());
+        assertEquals("story2", summaries.get(0).getStoryId());
+        assertEquals("story1", summaries.get(1).getStoryId());
+        assertEquals(2, summaries.get(1).getMessageCount());
+        assertEquals("kaise ho?", summaries.get(1).getLastText());
+        assertEquals("10:00", summaries.get(1).getLastTime());
+    }
+
+    @Test
+    void skipsChatsWithoutMessagesWhenListing() {
+
+        ChatStore chatStore = store();
+
+        chatStore.save("story1", List.of());
+
+        assertTrue(chatStore.list().isEmpty());
+    }
 }

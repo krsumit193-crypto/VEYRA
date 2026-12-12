@@ -267,15 +267,21 @@ function saveChatHistory(
         return;
     }
 
+    const stamp = new Date().toISOString();
+
     localStorage.setItem(
         `veyra_chat_${storyId}`,
         JSON.stringify(messages)
     );
 
-    localStorage.setItem(
-        `veyra_chat_ts_${storyId}`,
-        new Date().toISOString()
-    );
+    /* Seeding the opening line must not count as activity. */
+
+    if (options.touch !== false) {
+        localStorage.setItem(
+            `veyra_chat_ts_${storyId}`,
+            stamp
+        );
+    }
 
     if (!options.silent) {
         scheduleChatSync(storyId);
@@ -464,7 +470,7 @@ async function hydrateChatFromServer(storyId) {
         return;
     }
 
-    saveChatHistory(storyId, merged, { silent: true });
+    saveChatHistory(storyId, merged, { silent: true, touch: false });
 
     if (storyId === currentStoryId) {
 
@@ -473,6 +479,8 @@ async function hydrateChatFromServer(storyId) {
         chatMessages.scrollTop = chatMessages.scrollHeight;
 
     }
+
+    refreshStoryCardMeta(storyId);
 
     if (localStamp >= serverStamp || changedLocally) {
         scheduleChatSync(storyId);
@@ -738,6 +746,9 @@ async function copyText(text) {
    ===================================================== */
 
 const SAVED_STORIES_KEY = "veyra_saved_stories";
+const SAVED_TS_KEY = "veyra_saved_ts";
+
+let bookmarkSyncTimer = null;
 
 function getSavedStoryIds() {
     try {
@@ -749,6 +760,34 @@ function getSavedStoryIds() {
     } catch (error) {
         return [];
     }
+}
+
+function savedStamp() {
+
+    const value = Date.parse(
+        localStorage.getItem(SAVED_TS_KEY) || ""
+    );
+
+    return Number.isNaN(value) ? 0 : value;
+
+}
+
+function persistSavedStoryIds(ids, options = {}) {
+
+    localStorage.setItem(
+        SAVED_STORIES_KEY,
+        JSON.stringify(ids)
+    );
+
+    localStorage.setItem(
+        SAVED_TS_KEY,
+        new Date().toISOString()
+    );
+
+    if (!options.silent) {
+        scheduleBookmarkSync();
+    }
+
 }
 
 function isStorySaved(storyId) {
@@ -765,35 +804,226 @@ function toggleStorySaved(storyId) {
         ids.push(storyId);
     }
 
-    localStorage.setItem(
-        SAVED_STORIES_KEY,
-        JSON.stringify(ids)
-    );
+    persistSavedStoryIds(ids);
 
     return index < 0;
+}
+
+function scheduleBookmarkSync() {
+
+    clearTimeout(bookmarkSyncTimer);
+
+    bookmarkSyncTimer = setTimeout(
+        syncBookmarksToServer,
+        600
+    );
+
+}
+
+async function syncBookmarksToServer() {
+
+    try {
+
+        await fetch(
+            `${API_BASE}/bookmarks`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    storyIds: getSavedStoryIds()
+                })
+            }
+        );
+
+    } catch (error) {
+
+        /* Offline: localStorage stays the source of truth. */
+
+    }
+
+}
+
+/**
+ * Restores saved stories after a browser reset. The newer copy (server or
+ * local) wins, the same way conversations are merged.
+ */
+async function hydrateBookmarksFromServer() {
+
+    const localIds = getSavedStoryIds();
+    const localStamp = savedStamp();
+
+    let data;
+
+    try {
+
+        const response = await fetch(`${API_BASE}/bookmarks`);
+
+        if (!response.ok) {
+            return;
+        }
+
+        data = await response.json();
+
+    } catch (error) {
+
+        return;
+
+    }
+
+    const serverIds = Array.isArray(data.storyIds) ? data.storyIds : [];
+    const serverStamp = Date.parse(data.updatedAt || "") || 0;
+
+    if (!data.updatedAt) {
+
+        if (localIds.length) {
+            scheduleBookmarkSync();
+        }
+
+        return;
+
+    }
+
+    if (localStamp === 0 || serverStamp > localStamp) {
+
+        localStorage.setItem(
+            SAVED_STORIES_KEY,
+            JSON.stringify(serverIds)
+        );
+
+        localStorage.setItem(
+            SAVED_TS_KEY,
+            data.updatedAt
+        );
+
+        refreshSavedStoryUI();
+
+        return;
+
+    }
+
+    if (localStamp > serverStamp) {
+        scheduleBookmarkSync();
+    }
+
+}
+
+function refreshSavedStoryUI() {
+
+    document
+        .querySelectorAll(".story-card[data-story-id]")
+        .forEach(card => {
+
+            const savedNow = isStorySaved(card.dataset.storyId);
+
+            card.classList.toggle("saved", savedNow);
+
+            const button = card.querySelector(".story-save");
+
+            if (!button) {
+                return;
+            }
+
+            button.textContent = savedNow ? "★" : "☆";
+            button.title = savedNow
+                ? "Remove from saved"
+                : "Save story";
+            button.setAttribute(
+                "aria-pressed",
+                savedNow ? "true" : "false"
+            );
+
+        });
+
+    if (typeof applyRoute === "function") {
+        applyRoute();
+    }
+
 }
 
 /* =====================================================
    STORY CARD META (last activity)
    ===================================================== */
 
-function storyMetaText(storyId) {
-    const history = getChatHistory(storyId);
+/* Filled from GET /chats so the rails still work after a browser reset. */
 
-    if (history.length <= 1) {
+const serverChatIndex = {};
+
+function relativeTime(stamp) {
+
+    if (!stamp) {
         return "";
     }
 
-    const count =
-        history.filter(item => item.type === "user").length;
+    const diff = Date.now() - stamp;
 
-    const last = history[history.length - 1];
-    const time = last && last.time ? last.time : "";
+    if (diff < 60 * 1000) {
+        return "just now";
+    }
+
+    const minutes = Math.round(diff / (60 * 1000));
+
+    if (minutes < 60) {
+        return `${minutes}m ago`;
+    }
+
+    const hours = Math.round(minutes / 60);
+
+    if (hours < 24) {
+        return `${hours}h ago`;
+    }
+
+    const days = Math.round(hours / 24);
+
+    if (days === 1) {
+        return "yesterday";
+    }
+
+    if (days < 7) {
+        return `${days}d ago`;
+    }
+
+    return new Date(stamp).toLocaleDateString(
+        undefined,
+        { month: "short", day: "numeric" }
+    );
+
+}
+
+function newestChatStamp(storyId) {
+
+    const server = serverChatIndex[storyId];
+
+    return Math.max(
+        localChatStamp(storyId),
+        Date.parse(server && server.updatedAt || "") || 0
+    );
+
+}
+
+function storyMetaText(storyId) {
+    const history = getChatHistory(storyId)
+    .filter(message => !message.provisional);
+
+    const server = serverChatIndex[storyId];
+
+    const serverCount = server
+        ? Number(server.messageCount) || 0
+        : 0;
+
+    const count = Math.max(history.length, serverCount);
+
+    if (count <= 1) {
+        return "";
+    }
 
     const label =
         `${count} ${count === 1 ? "message" : "messages"}`;
 
-    return time ? `${label} · last ${time}` : label;
+    const when = relativeTime(newestChatStamp(storyId));
+
+    return when ? `${label} · ${when}` : label;
 }
 
 function refreshStoryCardMeta(storyId) {
@@ -829,6 +1059,54 @@ function refreshStoryCardMeta(storyId) {
     }
 
     meta.textContent = text;
+}
+
+function refreshAllStoryCardMeta() {
+
+    document
+        .querySelectorAll(".story-card[data-story-id]")
+        .forEach(card => refreshStoryCardMeta(card.dataset.storyId));
+
+}
+
+/**
+ * Pulls lightweight chat summaries once, then refreshes the home rails and
+ * the per-card last-activity labels. Local chats still win when they are
+ * newer; the server copy fills the gaps after site data is cleared.
+ */
+async function loadServerChatIndex() {
+
+    try {
+
+        const response = await fetch(`${API_BASE}/chats`);
+
+        if (!response.ok) {
+            return;
+        }
+
+        const summaries = await response.json();
+
+        if (!Array.isArray(summaries)) {
+            return;
+        }
+
+        summaries.forEach(summary => {
+
+            if (summary && summary.storyId) {
+                serverChatIndex[summary.storyId] = summary;
+            }
+
+        });
+
+        renderHomeContinue();
+        refreshAllStoryCardMeta();
+
+    } catch (error) {
+
+        /* Offline: local chats still drive the rails. */
+
+    }
+
 }
 
 /* =====================================================
@@ -1555,6 +1833,8 @@ async function loadStories() {
 
         applyRoute();
 
+        loadServerChatIndex();
+
     } catch (error) {
 
         console.error(
@@ -1846,7 +2126,8 @@ function openStory(storyId) {
 
         saveChatHistory(
             storyId,
-            history
+            history,
+            { touch: false }
         );
 
     }
@@ -2530,6 +2811,8 @@ async function clearCurrentChat() {
     localStorage.removeItem(
         `veyra_chat_${currentStoryId}`
     );
+
+    delete serverChatIndex[currentStoryId];
 
     /* Pinned memories point at messages that no longer exist. */
 
@@ -4751,16 +5034,30 @@ function renderHomePickRow(container, stories, mode) {
 
 function lastLineFor(storyId) {
 
-    const history = getChatHistory(storyId);
+    const history = getChatHistory(storyId)
+        .filter(message => !message.provisional);
+
     const last = history[history.length - 1];
 
-    if (!last || !last.text) {
-        return "She is still waiting in this story.";
+    if (last && last.text) {
+
+        const prefix = last.type === "user" ? "You: " : "Her: ";
+
+        return prefix + last.text;
+
     }
 
-    const prefix = last.type === "user" ? "You: " : "Her: ";
+    const server = serverChatIndex[storyId];
 
-    return prefix + last.text;
+    if (server && server.lastText) {
+
+        const prefix = server.lastType === "user" ? "You: " : "Her: ";
+
+        return prefix + server.lastText;
+
+    }
+
+    return "She is still waiting in this story.";
 
 }
 
@@ -4791,12 +5088,24 @@ function renderHomeContinue() {
     }
 
     const started = homeStories()
-        .map(story => ({
-            story,
-            history: getChatHistory(story.id)
-        }))
-        .filter(entry => entry.history.length > 1)
-        .sort((a, b) => b.history.length - a.history.length)
+        .map(story => {
+            const history = getChatHistory(story.id)
+                .filter(message => !message.provisional);
+
+            const server = serverChatIndex[story.id];
+
+            const serverCount = server
+                ? Number(server.messageCount) || 0
+                : 0;
+
+            return {
+                story,
+                count: Math.max(history.length, serverCount),
+                stamp: newestChatStamp(story.id)
+            };
+        })
+        .filter(entry => entry.count > 1)
+        .sort((a, b) => b.stamp - a.stamp)
         .slice(0, 5)
         .map(entry => entry.story);
 
@@ -4891,4 +5200,5 @@ renderHome();
    ===================================================== */
 
 loadStories();
+hydrateBookmarksFromServer();
 
