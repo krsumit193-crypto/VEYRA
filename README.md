@@ -43,7 +43,8 @@ no database server and no build step for the frontend — just open the page.
 - Follow-up suggestion chips after every reply
 - Per-message emoji reactions, saved with the conversation
 - Voice input via the Web Speech API (mic button, live transcript, graceful fallback)
-- Read-aloud for any reply with `SpeechSynthesis`, tap again to stop
+- Read-aloud for any reply with `SpeechSynthesis` (Indian English voice for
+  Hinglish, Hindi voice for Devanagari), tap again to stop
 - Typewriter reveal for new replies (skipped when reduced motion is on)
 
 ### 🧠 Memory & continuity

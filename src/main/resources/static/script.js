@@ -4623,6 +4623,82 @@ const speechSynth =
     window.speechSynthesis || null;
 
 let speakingButton = null;
+let speechVoices = [];
+
+/**
+ * Voices load asynchronously in Chromium, so keep the list fresh.
+ */
+function refreshSpeechVoices() {
+
+    if (!speechSynth) {
+        return;
+    }
+
+    speechVoices = speechSynth.getVoices() || [];
+
+}
+
+refreshSpeechVoices();
+
+if (speechSynth) {
+    speechSynth.addEventListener(
+        "voiceschanged",
+        refreshSpeechVoices
+    );
+}
+
+function hasDevanagari(text) {
+    return /[\u0900-\u097F]/.test(text || "");
+}
+
+/**
+ * Hinglish is written in Latin script, so a hi-IN voice spells it out letter
+ * by letter. Prefer an Indian English voice for Roman text and a Hindi voice
+ * only for real Devanagari.
+ */
+function pickSpeechVoice(text) {
+
+    const voices = speechVoices.length
+        ? speechVoices
+        : (speechSynth ? speechSynth.getVoices() || [] : []);
+
+    const preferred = hasDevanagari(text)
+        ? ["hi-in", "hi"]
+        : ["en-in", "en-gb", "en-us", "en"];
+
+    for (const lang of preferred) {
+
+        const match = voices.find(voice => {
+
+            const code = (voice.lang || "").toLowerCase();
+
+            return code === lang || code.startsWith(lang + "-");
+
+        });
+
+        if (match) {
+            return match;
+        }
+
+    }
+
+    return null;
+
+}
+
+/**
+ * Trims markdown and emoji so the voice reads words, not symbols.
+ */
+function prepareSpeechText(text) {
+
+    return String(text || "")
+        .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+        .replace(/[\u200D\uFE0F]/g, " ")
+        .replace(/[*_`#>~]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+}
 
 function stopReading() {
 
@@ -4645,9 +4721,16 @@ function stopReading() {
 
 function readAloud(button, text) {
 
-    if (!speechSynth || !text) {
+    const spokenText = prepareSpeechText(text);
 
-        showToast("Read aloud is not supported in this browser");
+    if (!speechSynth || !spokenText) {
+
+        showToast(
+            spokenText
+                ? "Read aloud is not supported in this browser"
+                : "Nothing to read here"
+        );
+
         return;
 
     }
@@ -4659,11 +4742,18 @@ function readAloud(button, text) {
 
     stopReading();
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(spokenText);
+    const voice = pickSpeechVoice(spokenText);
 
-    utterance.lang = voiceLang();
-    utterance.rate = 0.98;
-    utterance.pitch = 1.04;
+    if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+    } else {
+        utterance.lang = hasDevanagari(spokenText) ? "hi-IN" : "en-IN";
+    }
+
+    utterance.rate = 0.94;
+    utterance.pitch = 1.02;
 
     utterance.onend = () => {
 
