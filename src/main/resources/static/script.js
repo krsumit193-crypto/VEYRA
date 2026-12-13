@@ -673,31 +673,31 @@ function emotionLabel(emotion) {
    ===================================================== */
 
 const EMOTION_COLOR = {
-    happy: "#ffd166",
-    playful: "#ffa8d5",
-    teasing: "#ffa8d5",
-    warm: "#ff8fab",
-    affectionate: "#ff8fab",
-    shy: "#f0a6ca",
-    embarrassed: "#f0a6ca",
-    nervous: "#b8a9ff",
-    worried: "#b8a9ff",
-    sad: "#7aa2ff",
-    hurt: "#7aa2ff",
-    lonely: "#8f9bd6",
-    guilty: "#a89bd6",
-    angry: "#ff6b6b",
-    annoyed: "#ff9068",
-    jealous: "#9ed36f",
-    hopeful: "#7ee0c0",
-    excited: "#ffb347",
-    surprised: "#ffc857",
-    calm: "#8fd3d0",
-    proud: "#d9bc8c",
-    curious: "#a5c8ff"
+    happy: "#e8cb95",
+    playful: "#dca7b4",
+    teasing: "#d7a2ae",
+    warm: "#d78f92",
+    affectionate: "#de9aa4",
+    shy: "#d3a3b8",
+    embarrassed: "#c99cad",
+    nervous: "#a9a7c4",
+    worried: "#a3a0be",
+    sad: "#91a6c2",
+    hurt: "#96a3bf",
+    lonely: "#8d9bb0",
+    guilty: "#a79bb8",
+    angry: "#ce8080",
+    annoyed: "#d29279",
+    jealous: "#a2b394",
+    hopeful: "#86bca6",
+    excited: "#d9a86f",
+    surprised: "#d8b57c",
+    calm: "#8fb6b2",
+    proud: "#c9ae8c",
+    curious: "#a8bcd8"
 };
 
-const DEFAULT_MOOD_COLOR = "#b9a0ff";
+const DEFAULT_MOOD_COLOR = "#d9b4be";
 
 function emotionColor(emotion) {
     const key = String(emotion || "").toLowerCase().trim();
@@ -709,7 +709,7 @@ function hexToRgba(hex, alpha) {
     const clean = String(hex || "").replace("#", "");
 
     if (clean.length !== 6) {
-        return `rgba(185, 160, 255, ${alpha})`;
+        return `rgba(217, 180, 190, ${alpha})`;
     }
 
     const r = parseInt(clean.substring(0, 2), 16);
@@ -1294,7 +1294,7 @@ function resizeComposer() {
             Math.max(0, messageInput.offsetHeight - 44);
 
         chatMessages.style.paddingBottom =
-            `${28 + extra}px`;
+            `${130 + extra}px`;
 
     }
 }
@@ -2214,6 +2214,8 @@ function openStory(storyId) {
     chatScreen.style.display =
         "block";
 
+    document.body.classList.add("chat-open");
+
     /* FOCUS */
 
     if (messageInput) {
@@ -2295,6 +2297,8 @@ if (backBtn) {
 
             chatScreen.style.display =
                 "none";
+
+            document.body.classList.remove("chat-open");
 
             closeChatSearch();
             clearSuggestions();
@@ -3474,8 +3478,7 @@ if (emojiBtn && messageInput) {
 
     if (chatInput) {
 
-        chatInput.style.position =
-            "relative";
+        /* The composer is already positioned; that anchors the picker. */
 
         chatInput.appendChild(
             emojiPicker
@@ -3709,6 +3712,7 @@ function applyRoute() {
 
     if (chatScreen) {
         chatScreen.style.display = "none";
+        document.body.classList.remove("chat-open");
     }
 
     if (page === "home" && window.VEYRA_HOME_READY) {
@@ -5567,6 +5571,22 @@ function renderHomePickRow(container, stories, mode) {
 
 }
 
+function previewLine(text) {
+
+    const raw = String(text || "");
+
+    /* Rendered messages style bracket and star actions as narration.
+       Snippets on the home rails read better with those stripped out. */
+    const cleaned = raw
+        .replace(/\[[^\]]*\]/g, " ")
+        .replace(/\*[^*]*\*/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    return cleaned || raw.replace(/\s+/g, " ").trim();
+
+}
+
 function lastLineFor(storyId) {
 
     const history = getChatHistory(storyId)
@@ -5578,7 +5598,7 @@ function lastLineFor(storyId) {
 
         const prefix = last.type === "user" ? "You: " : "Her: ";
 
-        return prefix + last.text;
+        return prefix + previewLine(last.text);
 
     }
 
@@ -5588,7 +5608,7 @@ function lastLineFor(storyId) {
 
         const prefix = server.lastType === "user" ? "You: " : "Her: ";
 
-        return prefix + server.lastText;
+        return prefix + previewLine(server.lastText);
 
     }
 

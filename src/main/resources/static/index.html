@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=15">
+    <link rel="stylesheet" href="style.css?v=17">
 
 </head>
 
@@ -170,7 +170,12 @@
         <section class="home-cards">
 
             <article class="home-card">
-                <span class="home-card-icon">&#128204;</span>
+                <span class="home-card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z" />
+                        <line x1="12" y1="14" x2="12" y2="20" />
+                    </svg>
+                </span>
                 <h4>Pin the details</h4>
                 <p>
                     Pin any line to story memory and she weaves it into later
@@ -179,7 +184,13 @@
             </article>
 
             <article class="home-card">
-                <span class="home-card-icon">&#127908;</span>
+                <span class="home-card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                        <rect x="9" y="3" width="6" height="11" rx="3" />
+                        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+                        <line x1="12" y1="18" x2="12" y2="21" />
+                    </svg>
+                </span>
                 <h4>Talk, don't type</h4>
                 <p>
                     Use the mic to speak your line, or tap the note on any reply
@@ -188,7 +199,14 @@
             </article>
 
             <article class="home-card">
-                <span class="home-card-icon">&#127899;</span>
+                <span class="home-card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                        <line x1="4" y1="8" x2="20" y2="8" />
+                        <line x1="4" y1="16" x2="20" y2="16" />
+                        <circle cx="9" cy="8" r="2.2" />
+                        <circle cx="15" cy="16" r="2.2" />
+                    </svg>
+                </span>
                 <h4>Set the mood</h4>
                 <p>
                     Flirty, playful, soft, bold or moody. Change her tone mid-chat
@@ -448,22 +466,25 @@
                         title="Search this chat (Ctrl+F)"
                         aria-label="Search this chat"
                     >
-                        &#128269;
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="6.5" />
+                            <line x1="16" y1="16" x2="21" y2="21" />
+                        </svg>
                     </button>
 
 
 
                     <!-- MORE -->
 
-                   <button
-    id="moreBtn"
-    class="header-action"
-    title="More"
-    aria-haspopup="true"
-    aria-expanded="false"
->
-    &#8942;
-</button>
+                    <button
+                        id="moreBtn"
+                        class="header-action"
+                        title="More"
+                        aria-haspopup="true"
+                        aria-expanded="false"
+                    >
+                        &#8942;
+                    </button>
 
 
                     <!-- CHAT MENU -->
@@ -478,28 +499,45 @@
                             type="button"
                             data-action="memory"
                         >
-                            &#128204; Story memory
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z" />
+                                <line x1="12" y1="14" x2="12" y2="20" />
+                            </svg>
+                            Story memory
                         </button>
 
                         <button
                             type="button"
                             data-action="recap"
                         >
-                            &#128220; Story recap
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M6 3h9l4 4v14H6z" />
+                                <path d="M9 9h7M9 13h7M9 17h4" />
+                            </svg>
+                            Story recap
                         </button>
 
                         <button
                             type="button"
                             data-action="copy-transcript"
                         >
-                            &#128203; Copy transcript
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="9" y="9" width="10" height="11" rx="2" />
+                                <path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1" />
+                            </svg>
+                            Copy transcript
                         </button>
 
                         <button
                             type="button"
                             data-action="download"
                         >
-                            &#11015; Download chat (.txt)
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 4v10" />
+                                <path d="M7.5 10.5 12 15l4.5-4.5" />
+                                <path d="M5 19h14" />
+                            </svg>
+                            Download chat (.txt)
                         </button>
 
                         <button
@@ -507,7 +545,12 @@
                             data-action="clear"
                             class="danger"
                         >
-                            &#128465; Clear chat
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 7h16" />
+                                <path d="M9 7V4h6v3" />
+                                <path d="M6.5 7l1 13h9l1-13" />
+                            </svg>
+                            Clear chat
                         </button>
 
                     </div>
@@ -704,7 +747,12 @@
                     class="input-icon"
                     title="Emoji"
                 >
-                    &#128578;
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="8.5" />
+                        <path d="M8.6 14.2a4.2 4.2 0 0 0 6.8 0" />
+                        <line x1="9.2" y1="9.6" x2="9.2" y2="9.6" />
+                        <line x1="14.8" y1="9.6" x2="14.8" y2="9.6" />
+                    </svg>
                 </button>
 
 
@@ -731,7 +779,11 @@
                     aria-label="Start voice input"
                     aria-pressed="false"
                 >
-                    &#127908;
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                        <rect x="9" y="3" width="6" height="11" rx="3" />
+                        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+                        <line x1="12" y1="18" x2="12" y2="21" />
+                    </svg>
                 </button>
 
 
@@ -742,8 +794,12 @@
                     id="sendBtn"
                     class="send-btn"
                     title="Send"
+                    aria-label="Send message"
                 >
-                    &#10148;
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 12h15" />
+                        <path d="M13 6l6 6-6 6" />
+                    </svg>
                 </button>
 
 
@@ -898,7 +954,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=15"></script>
+    <script src="script.js?v=17"></script>
 
 
 </body>
