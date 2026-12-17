@@ -4,6 +4,8 @@
    ===================================================== */
 
 :root {
+    color-scheme: dark;
+
     --ink: #08070b;
     --ink-2: #0d0c12;
 
@@ -713,6 +715,27 @@ body.chat-open {
     margin-left: 2px;
 }
 
+/* Dropdown options: plain black normal-weight text on a light sheet.
+   Windows renders native option popups on light regardless of the pill
+   colour, and dark color-scheme made some options (Short, Normal, Bold,
+   Hinglish) come out white/bold.  Pin every option the same way. */
+#languageSelect,
+#lengthSelect,
+#toneSelect {
+    color-scheme: light;
+}
+
+#languageSelect option,
+#lengthSelect option,
+#toneSelect option,
+select option {
+    background-color: #ffffff;
+    color: #000000;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+}
+
 #languageSelect:focus,
 #lengthSelect:focus,
 #toneSelect:focus {
@@ -1257,22 +1280,28 @@ body.chat-open {
 
 .typing-indicator {
     align-self: flex-start;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 12px 15px;
+    gap: 5px;
+
+    padding: 15px 17px;
+
     background: var(--surface-2);
-    border-radius: 16px;
-    border-bottom-left-radius: 5px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    border-bottom-left-radius: 6px;
+
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+
     animation: messageAppear 0.25s ease;
 }
 
 .typing-dot {
-    width: 5px;
-    height: 5px;
-    background: var(--faint);
+    width: 6px;
+    height: 6px;
+    background: var(--gold-soft);
     border-radius: 50%;
-    animation: typingBounce 1.2s infinite;
+    animation: typingBounce 1.2s ease-in-out infinite;
 }
 
 .typing-dot:nth-child(2) {
@@ -1281,6 +1310,13 @@ body.chat-open {
 
 .typing-dot:nth-child(3) {
     animation-delay: 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .typing-dot {
+        animation: none;
+        opacity: 0.7;
+    }
 }
 
 @keyframes typingBounce {
