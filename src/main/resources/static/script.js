@@ -1972,6 +1972,11 @@ function renderStorySections(stories, container) {
 
 function createStoryCard(story) {
 
+    const wrap =
+        document.createElement("div");
+
+    wrap.className = "story-card-wrap";
+
     const card =
         document.createElement("article");
 
@@ -2039,8 +2044,24 @@ function createStoryCard(story) {
     const title =
         document.createElement("h3");
 
-    title.textContent =
-        story.title || "Untitled";
+    title.appendChild(
+        document.createTextNode(
+            story.title || "Untitled"
+        )
+    );
+
+    const heart =
+        document.createElement("span");
+
+    heart.className = "story-title-heart";
+    heart.setAttribute("aria-hidden", "true");
+    heart.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>' +
+        "</svg>";
+
+    title.appendChild(heart);
 
     if (story.newToday) {
 
@@ -2057,11 +2078,21 @@ function createStoryCard(story) {
     info.appendChild(title);
 
     const genres =
-        document.createElement("p");
+        document.createElement("div");
 
-    genres.className = "genre";
-    genres.textContent =
-        (story.genres || []).join(" · ");
+    genres.className = "genre story-tags";
+
+    (story.genres || []).forEach(genreName => {
+
+        const tag =
+            document.createElement("span");
+
+        tag.className = "story-tag";
+        tag.textContent = genreName;
+
+        genres.appendChild(tag);
+
+    });
 
     info.appendChild(genres);
 
@@ -2074,6 +2105,20 @@ function createStoryCard(story) {
 
     info.appendChild(hook);
 
+    const doodle =
+        document.createElement("span");
+
+    doodle.className = "story-doodle";
+    doodle.setAttribute("aria-hidden", "true");
+    doodle.innerHTML =
+        '<svg viewBox="0 0 64 38" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M4 6c13 21 35 26 54 10"/>' +
+        '<path d="M48 12l10 3-3 11"/>' +
+        "</svg>";
+
+    info.appendChild(doodle);
+
     const metaText = storyMetaText(story.id);
 
     if (metaText) {
@@ -2085,7 +2130,9 @@ function createStoryCard(story) {
 
     card.appendChild(info);
 
-    return card;
+    wrap.appendChild(card);
+
+    return wrap;
 
 }
 

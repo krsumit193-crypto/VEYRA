@@ -361,7 +361,7 @@ select:focus-visible,
 
     overflow-x: auto;
 
-    padding: 5px 3px 18px;
+    padding: 10px 4px 22px;
 
     scroll-snap-type: x mandatory;
 
@@ -423,26 +423,87 @@ select:focus-visible,
 }
 
 /* =====================================================
-   STORY CARD
+   STORY CARD — handwritten poster with stacked paper
    ===================================================== */
+
+.story-card-wrap {
+    position: relative;
+
+    flex: 0 0 288px;
+
+    padding: 8px 16px 18px 6px;
+
+    scroll-snap-align: start;
+}
+
+/* Two paper sheets peeking out behind the poster */
+
+.story-card-wrap::before,
+.story-card-wrap::after {
+    content: "";
+
+    position: absolute;
+    z-index: 0;
+
+    border-radius: 24px;
+
+    pointer-events: none;
+
+    transition:
+        transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.story-card-wrap::before {
+    top: 21px;
+    left: 15px;
+    right: 2px;
+    bottom: 8px;
+
+    background: #191620;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.42);
+
+    transform: rotate(2.4deg);
+}
+
+.story-card-wrap::after {
+    top: 14px;
+    left: 4px;
+    right: 10px;
+    bottom: 14px;
+
+    background: #110f17;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+
+    transform: rotate(-1.6deg);
+}
+
+.story-card-wrap:hover::before {
+    transform: translateY(-5px) rotate(3.2deg);
+}
+
+.story-card-wrap:hover::after {
+    transform: translateY(-3px) rotate(-2.1deg);
+}
 
 .story-card {
     position: relative;
+    z-index: 1;
 
-    flex: 0 0 250px;
-
-    min-height: 410px;
+    width: 100%;
+    height: 432px;
 
     overflow: hidden;
 
-    border: 1px solid var(--line);
-    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 24px;
 
     background: var(--surface);
 
-    cursor: pointer;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
 
-    scroll-snap-align: start;
+    cursor: pointer;
 
     transition:
         transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
@@ -455,27 +516,37 @@ select:focus-visible,
 
     position: absolute;
     inset: 0;
+    z-index: 1;
 
     background:
         linear-gradient(
-            to top,
-            rgba(0, 0, 0, 0.98) 0%,
-            rgba(0, 0, 0, 0.92) 38%,
-            rgba(0, 0, 0, 0.6) 64%,
-            rgba(0, 0, 0, 0.12) 86%
+            to bottom,
+            rgba(5, 4, 8, 0.80) 0%,
+            rgba(5, 4, 8, 0.42) 34%,
+            rgba(5, 4, 8, 0.44) 60%,
+            rgba(5, 4, 8, 0.92) 100%
+        ),
+        radial-gradient(
+            120% 72% at 16% 8%,
+            rgba(5, 4, 8, 0.58),
+            transparent 64%
         );
 
     pointer-events: none;
 }
 
-.story-card:hover {
-    transform: translateY(-7px);
+.story-card:hover,
+.story-card:focus-visible {
+    transform: translateY(-6px);
 
-    border-color: rgba(229, 192, 141, 0.65);
+    border-color: rgba(229, 192, 141, 0.48);
 
-    box-shadow:
-        0 15px 45px rgba(0, 0, 0, 0.35),
-        0 0 25px rgba(229, 192, 141, 0.08);
+    box-shadow: 0 26px 55px rgba(0, 0, 0, 0.52);
+}
+
+.story-card:focus-visible {
+    outline: 2px solid rgba(229, 192, 141, 0.75);
+    outline-offset: 3px;
 }
 
 .story-card img {
@@ -487,11 +558,18 @@ select:focus-visible,
 
     object-fit: cover;
 
-    transition: transform 0.5s ease;
+    filter: saturate(0.88) brightness(0.82);
+
+    transition:
+        transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1),
+        filter 0.4s ease;
 }
 
-.story-card:hover img {
-    transform: scale(1.06);
+.story-card:hover img,
+.story-card:focus-visible img {
+    transform: scale(1.055);
+
+    filter: saturate(0.98) brightness(0.94);
 }
 
 /* =====================================================
@@ -500,23 +578,47 @@ select:focus-visible,
 
 .story-info {
     position: absolute;
-
+    inset: 0;
     z-index: 2;
 
-    left: 0;
-    right: 0;
-    bottom: 0;
+    display: flex;
+    flex-direction: column;
 
-    padding: 22px 18px 20px;
+    padding: 20px 17px 17px;
 }
 
 .story-info h3 {
-    margin: 0 0 10px;
+    margin: 0 0 12px;
+    padding-right: 42px;
 
-    color: white;
+    color: #fbf5ec;
 
-    font-size: 21px;
-    line-height: 1.15;
+    font-family: "Segoe Script", "Lucida Handwriting", "Bradley Hand", "Ink Free", cursive;
+    font-size: 25px;
+    font-weight: 400;
+    line-height: 1.14;
+    letter-spacing: -0.2px;
+
+    text-shadow:
+        0 2px 16px rgba(0, 0, 0, 0.68),
+        0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.story-title-heart {
+    display: inline-block;
+
+    margin-left: 6px;
+
+    color: #efb6c2;
+
+    vertical-align: -2px;
+}
+
+.story-title-heart svg {
+    display: block;
+
+    width: 17px;
+    height: 17px;
 }
 
 .new-badge {
@@ -531,6 +633,7 @@ select:focus-visible,
     background: var(--gold);
     color: #1a130c;
 
+    font-family: var(--font-sans);
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -538,24 +641,81 @@ select:focus-visible,
     vertical-align: middle;
 }
 
-.story-info .genre {
-    display: inline-block;
+.story-info .genre.story-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
 
-    margin: 0 0 10px;
+    margin: 0;
+}
 
-    color: var(--text);
+.story-tag {
+    display: inline-flex;
+    align-items: center;
 
-    font-size: 11px;
-    line-height: 1.8;
+    padding: 5px 10px;
+
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 999px;
+
+    background: rgba(10, 8, 13, 0.38);
+    color: rgba(248, 242, 234, 0.92);
+
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+
+    white-space: nowrap;
+
+    backdrop-filter: blur(6px);
 }
 
 .story-info .hook {
-    margin: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
 
-    color: var(--muted);
+    overflow: hidden;
 
-    font-size: 13px;
-    line-height: 1.55;
+    max-width: 92%;
+
+    margin: 28px 0 0;
+
+    color: rgba(247, 240, 231, 0.88);
+
+    font-family: "Ink Free", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+    font-size: 13.5px;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.62);
+
+    transform: rotate(-1.2deg);
+    transform-origin: left top;
+}
+
+.story-doodle {
+    position: absolute;
+    right: 16px;
+    bottom: 52px;
+
+    width: 60px;
+    height: 36px;
+
+    color: rgba(239, 182, 194, 0.72);
+
+    pointer-events: none;
+
+    transform: rotate(-4deg);
+}
+
+.story-doodle svg {
+    display: block;
+
+    width: 100%;
+    height: 100%;
 }
 
 /* =====================================================
@@ -786,9 +946,27 @@ select option {
         font-size: 16px;
     }
 
+    .story-card-wrap {
+        flex-basis: 252px;
+        padding: 6px 14px 16px 4px;
+    }
+
     .story-card {
-        flex-basis: 235px;
-        min-height: 380px;
+        height: 388px;
+    }
+
+    .story-info {
+        padding: 17px 14px 14px;
+    }
+
+    .story-info h3 {
+        font-size: 21px;
+        padding-right: 36px;
+    }
+
+    .story-info .hook {
+        margin-top: 22px;
+        font-size: 12.5px;
     }
 
     .chat-header {
@@ -1863,29 +2041,31 @@ select option {
 
 .story-save {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 14px;
+    right: 12px;
 
     z-index: 3;
 
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
 
     display: grid;
     place-items: center;
 
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24);
     border-radius: 50%;
 
-    background: rgba(12, 12, 18, 0.72);
-    color: var(--gold-soft);
+    background: rgba(14, 12, 19, 0.55);
+    color: #f8ead0;
 
-    font-size: 15px;
+    font-size: 17px;
     line-height: 1;
 
     cursor: pointer;
 
-    backdrop-filter: blur(6px);
+    backdrop-filter: blur(10px);
+
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 
     transition:
         transform 0.18s ease,
@@ -1906,14 +2086,19 @@ select option {
 }
 
 .story-meta {
-    margin: 8px 0 0;
+    margin: auto 0 0;
+    padding-top: 12px;
 
-    color: var(--gold-soft);
+    color: rgba(247, 226, 203, 0.85);
 
-    font-size: 11px;
+    font-family: var(--font-sans);
+    font-size: 10.5px;
     line-height: 1.5;
+    letter-spacing: 0.04em;
 
-    opacity: 0.9;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.62);
+
+    opacity: 0.92;
 }
 
 @media (max-width: 700px) {
