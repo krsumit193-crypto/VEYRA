@@ -55,10 +55,7 @@ section[id] {
 body {
     margin: 0;
 
-    background:
-        radial-gradient(1100px 540px at 6% -10%, rgba(229, 192, 141, 0.10), transparent 62%),
-        radial-gradient(900px 520px at 96% 0%, rgba(215, 154, 166, 0.08), transparent 58%),
-        var(--ink);
+    background: var(--ink);
 
     color: var(--text);
     font-family: var(--font-sans);
@@ -2927,282 +2924,201 @@ select option {
 }
 
 /* =====================================================
-   VEYRA - HOME PAGE (v2)
+   VEYRA - HOME PAGE
+   Editorial layout, no ambient motion.
    ===================================================== */
 
 .home-hero {
-    position: relative;
-
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
     gap: 56px;
-    align-items: center;
+    align-items: start;
 
-    padding: 42px 0 18px;
-}
-
-.home-hero::before {
-    content: "";
-
-    position: absolute;
-    top: -140px;
-    left: -8%;
-
-    width: 640px;
-    height: 640px;
-
-    background:
-        radial-gradient(circle, rgba(229, 192, 141, 0.16), transparent 62%);
-
-    filter: blur(10px);
-
-    pointer-events: none;
-
-    z-index: -1;
+    padding: 48px 0 12px;
 }
 
 .home-eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
 
-    padding: 7px 14px;
+    color: var(--gold-soft);
 
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 999px;
-
-    background: rgba(255, 255, 255, 0.04);
-
-    color: var(--muted);
-
-    font-size: 11.5px;
-    letter-spacing: 0.04em;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
 }
 
 .home-dot {
-    width: 7px;
-    height: 7px;
+    width: 5px;
+    height: 5px;
 
     border-radius: 50%;
 
-    background: var(--sage);
-
-    box-shadow: 0 0 10px rgba(127, 181, 154, 0.85);
-
-    animation: homePulse 2.4s ease-in-out infinite;
-}
-
-@keyframes homePulse {
-    50% {
-        opacity: 0.35;
-        transform: scale(0.82);
-    }
+    background: var(--gold);
 }
 
 .home-copy h2 {
-    margin: 26px 0 20px;
+    margin: 22px 0 20px;
 
-    font-size: clamp(46px, 5.4vw, 78px);
-    line-height: 1.03;
-    letter-spacing: -0.015em;
+    font-size: clamp(40px, 4.4vw, 62px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
     font-weight: 500;
 }
 
 .home-copy h2 em {
     font-style: italic;
-
-    background: linear-gradient(96deg, var(--gold-soft), var(--rose) 70%);
-
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--gold-soft);
 }
 
 .home-copy p {
-    max-width: 545px;
+    max-width: 500px;
 
-    margin: 0 0 30px;
+    margin: 0 0 28px;
 
     color: var(--muted);
 
-    font-size: 16.5px;
-    line-height: 1.8;
+    font-size: 16px;
+    line-height: 1.7;
 }
 
 .home-cta {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 20px;
     flex-wrap: wrap;
 }
 
 #exploreBtn {
-    padding: 14px 28px;
+    padding: 13px 24px;
 
     border: none;
-    border-radius: 999px;
+    border-radius: 10px;
 
-    background: linear-gradient(180deg, #f7ecd9, var(--gold));
+    background: var(--gold);
     color: #191307;
 
+    font-family: inherit;
     font-size: 14px;
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: 0.01em;
 
     cursor: pointer;
 
-    transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
+    transition: background 0.16s ease;
 }
 
 #exploreBtn:hover {
-    transform: translateY(-3px);
-
-    box-shadow: 0 12px 30px rgba(229, 192, 141, 0.18);
+    background: var(--gold-soft);
 }
 
 .home-ghost {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
 
-    padding: 13px 20px;
+    padding: 0 0 4px;
 
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 12px;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22);
 
-    background: rgba(255, 255, 255, 0.03);
+    background: transparent;
     color: var(--text);
 
+    font-family: inherit;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 500;
 
     cursor: pointer;
 
-    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    transition: color 0.16s ease, border-color 0.16s ease;
 }
 
 .home-ghost:hover {
-    background: rgba(229, 192, 141, 0.12);
-    border-color: rgba(229, 192, 141, 0.5);
-    transform: translateY(-2px);
+    color: var(--gold-soft);
+    border-color: rgba(229, 192, 141, 0.6);
 }
 
 .home-facts {
-    display: flex;
-    align-items: center;
-    gap: 28px;
-    flex-wrap: wrap;
-
-    margin-top: 34px;
+    margin-top: 30px;
 
     color: var(--faint);
-    font-size: 12px;
+
+    font-size: 12.5px;
+    line-height: 1.6;
+    letter-spacing: 0.01em;
 }
 
-.home-facts strong {
-    display: block;
-
-    margin-bottom: 2px;
-
-    color: var(--text);
-    font-size: 17px;
-    letter-spacing: -0.3px;
-}
-
-/* Spotlight card */
+/* Featured story */
 
 .home-spotlight {
-    position: relative;
+    display: flex;
+    flex-direction: column;
 
     overflow: hidden;
 
-    min-height: 540px;
-
-    display: flex;
-    align-items: flex-end;
-
     border: 1px solid var(--line);
-    border-radius: 26px;
+    border-radius: 16px;
 
     background: var(--surface);
-
-    box-shadow:
-        0 34px 90px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .spotlight-media {
-    position: absolute;
-    inset: 0;
+    position: relative;
+
+    aspect-ratio: 16 / 10;
 
     margin: 0;
+
+    overflow: hidden;
+
+    background: var(--ink-2);
 }
 
 .spotlight-media img {
+    display: block;
+
     width: 100%;
     height: 100%;
 
     object-fit: cover;
-
-    opacity: 0.92;
-
-    transition: opacity 0.4s ease, transform 6s ease;
-}
-
-.home-spotlight.is-switching .spotlight-media img {
-    opacity: 0.25;
+    object-position: 50% 22%;
 }
 
 .spotlight-glow {
-    position: absolute;
-    inset: 0;
-
-    z-index: 1;
-
-    background:
-        linear-gradient(to top, rgba(8, 7, 11, 0.995) 12%, rgba(8, 7, 11, 0.94) 42%, rgba(8, 7, 11, 0.5) 64%, rgba(8, 7, 11, 0.04) 88%),
-        radial-gradient(circle at 84% 8%, rgba(229, 192, 141, 0.16), transparent 48%);
-
-    pointer-events: none;
+    display: none;
 }
 
 .spotlight-body {
-    position: relative;
-
-    z-index: 2;
-
-    padding: 26px 26px 22px;
+    padding: 22px 24px 24px;
 }
 
 .spotlight-kicker {
-    display: inline-block;
+    display: block;
 
     margin-bottom: 10px;
-    padding: 4px 11px;
-
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 999px;
-
-    background: rgba(10, 10, 16, 0.45);
 
     color: var(--gold-soft);
 
-    font-size: 10px;
-    letter-spacing: 0.12em;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
 }
 
 .spotlight-body h3 {
     margin: 0 0 8px;
 
-    font-size: 30px;
-    line-height: 1.1;
-    letter-spacing: -0.8px;
+    font-size: 26px;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
 }
 
 .spotlight-body p {
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
 
     overflow: hidden;
@@ -3218,83 +3134,50 @@ select option {
 .spotlight-open {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
 
-    padding: 11px 18px;
+    padding: 0 0 3px;
 
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
+    border: none;
+    border-bottom: 1px solid rgba(229, 192, 141, 0.4);
 
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
+    background: none;
+    color: var(--gold-soft);
 
-    font-size: 13px;
+    font-family: inherit;
+    font-size: 13.5px;
     font-weight: 600;
 
     cursor: pointer;
 
-    backdrop-filter: blur(8px);
-
-    transition: background 0.2s ease, transform 0.2s ease;
+    transition: color 0.16s ease, border-color 0.16s ease;
 }
 
 .spotlight-open:hover {
-    background: rgba(215, 154, 166, 0.28);
-    transform: translateX(2px);
+    color: var(--rose);
+    border-color: rgba(215, 154, 166, 0.65);
 }
 
 .spotlight-dots {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-
-    z-index: 3;
-
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.spotlight-dots button {
-    width: 8px;
-    height: 8px;
-
-    padding: 0;
-
-    border: none;
-    border-radius: 999px;
-
-    background: rgba(255, 255, 255, 0.32);
-
-    cursor: pointer;
-
-    transition: width 0.25s ease, background 0.25s ease;
-}
-
-.spotlight-dots button.active {
-    width: 24px;
-
-    background: var(--rose);
-}
-
-.spotlight-dots button:focus-visible {
-    outline: 2px solid var(--gold);
-    outline-offset: 2px;
+    display: none;
 }
 
 /* Rails */
 
 .home-rail {
-    margin-top: 56px;
+    margin-top: 52px;
 }
 
 .home-rail-head {
     display: flex;
-    align-items: flex-end;
+    align-items: baseline;
     justify-content: space-between;
     gap: 16px;
 
     margin-bottom: 16px;
+    padding-bottom: 12px;
+
+    border-bottom: 1px solid var(--line);
 }
 
 .home-rail-head h3 {
@@ -3309,6 +3192,8 @@ select option {
 
     font-size: 12.5px;
     text-decoration: none;
+
+    transition: color 0.16s ease;
 }
 
 .home-rail-head a:hover {
@@ -3326,9 +3211,8 @@ select option {
 
     overflow-x: auto;
 
-    padding: 4px 2px 14px;
+    padding: 2px 0 8px;
 
-    scroll-snap-type: x mandatory;
     scrollbar-width: none;
 }
 
@@ -3337,7 +3221,7 @@ select option {
 }
 
 .home-pick {
-    flex: 0 0 264px;
+    flex: 0 0 268px;
 
     display: flex;
     align-items: center;
@@ -3346,24 +3230,20 @@ select option {
     padding: 10px;
 
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: 12px;
 
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
-
+    background: var(--surface);
     color: inherit;
     text-align: left;
 
     cursor: pointer;
 
-    scroll-snap-align: start;
-
-    transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    transition: border-color 0.16s ease, background 0.16s ease;
 }
 
 .home-pick:hover {
-    transform: translateY(-3px);
-    border-color: rgba(229, 192, 141, 0.42);
-    background: linear-gradient(160deg, rgba(229, 192, 141, 0.12), rgba(255, 255, 255, 0.02));
+    border-color: rgba(229, 192, 141, 0.38);
+    background: var(--surface-2);
 }
 
 .home-pick img {
@@ -3372,9 +3252,11 @@ select option {
 
     flex-shrink: 0;
 
-    border-radius: 10px;
+    border-radius: 8px;
 
     object-fit: cover;
+
+    background: var(--ink-2);
 }
 
 .home-pick-text {
@@ -3385,7 +3267,7 @@ select option {
     margin: 0 0 4px;
 
     font-size: 14px;
-    font-weight: 650;
+    font-weight: 600;
 
     white-space: nowrap;
     overflow: hidden;
@@ -3417,73 +3299,59 @@ select option {
     font-size: 10.5px;
 }
 
-/* Feature cards */
+/* What's different */
 
 .home-cards {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+    gap: 28px;
 
-    margin: 64px 0 8px;
+    margin: 56px 0 8px;
+
+    counter-reset: homecard;
 }
 
 .home-card {
-    padding: 22px 22px 24px;
+    padding: 18px 0 0;
 
-    border: 1px solid var(--line);
-    border-radius: 18px;
+    border-top: 1px solid var(--line);
+}
 
-    background:
-        linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+.home-card::before {
+    counter-increment: homecard;
+    content: "0" counter(homecard);
+
+    display: block;
+
+    margin-bottom: 12px;
+
+    color: var(--gold-soft);
+
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
 }
 
 .home-card-icon {
-    display: inline-grid;
-    place-items: center;
-
-    width: 40px;
-    height: 40px;
-
-    margin-bottom: 15px;
-
-    border: 1px solid rgba(229, 192, 141, 0.22);
-    border-radius: 12px;
-
-    background: rgba(229, 192, 141, 0.1);
-
-    font-size: 16px;
-
-    color: var(--gold-soft);
-}
-
-.home-card-icon svg {
-    width: 19px;
-    height: 19px;
+    display: none;
 }
 
 .home-card h4 {
     margin: 0 0 7px;
 
-    font-size: 15px;
+    font-size: 16px;
+    font-weight: 600;
 }
 
 .home-card p {
+    max-width: 330px;
+
     margin: 0;
 
     color: var(--muted);
 
-    font-size: 12.5px;
-    line-height: 1.6;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .home-dot {
-        animation: none;
-    }
-
-    .spotlight-media img {
-        transition: none;
-    }
+    font-size: 13px;
+    line-height: 1.65;
 }
 
 @media (max-width: 980px) {
@@ -3491,43 +3359,32 @@ select option {
         grid-template-columns: 1fr;
         gap: 34px;
 
-        padding-top: 26px;
+        padding-top: 28px;
     }
 
     .home-spotlight {
-        min-height: 460px;
+        max-width: 520px;
     }
 }
 
 @media (max-width: 700px) {
-    .home-copy h2 {
-        letter-spacing: -1.4px;
-    }
-
-    .home-facts {
-        gap: 20px;
-    }
-
     .home-cards {
         grid-template-columns: 1fr;
+        gap: 24px;
     }
 
     .home-pick {
-        flex-basis: 232px;
+        flex-basis: 250px;
     }
 }
 
 @media (max-width: 560px) {
-    .home-spotlight {
-        min-height: 420px;
-    }
-
     .spotlight-body {
-        padding: 20px 18px 18px;
+        padding: 20px 18px;
     }
 
     .spotlight-body h3 {
-        font-size: 24px;
+        font-size: 23px;
     }
 }
 

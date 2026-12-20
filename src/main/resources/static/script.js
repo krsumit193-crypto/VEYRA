@@ -3764,8 +3764,6 @@ function applyRoute() {
 
     if (page === "home" && window.VEYRA_HOME_READY) {
         renderHome();
-    } else if (window.VEYRA_HOME_READY) {
-        stopHomeRotation();
     }
 
     if (page === "stories") {
@@ -5337,24 +5335,14 @@ const homeContinue = document.getElementById("homeContinue");
 const homeContinueSection = document.getElementById("homeContinueSection");
 const tonightBtn = document.getElementById("tonightBtn");
 
-const HOME_ROTATE_MS = 7000;
-
 let homeFeatured = [];
 let homeIndex = 0;
-let homeTimer = null;
 
 function homeStories() {
 
     return Object
         .values(storiesData)
         .filter(story => story && story.id && story.title);
-
-}
-
-function prefersReducedMotion() {
-
-    return window.matchMedia &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 }
 
@@ -5384,11 +5372,10 @@ function renderHomeFacts() {
         return;
     }
 
-    homeFacts.innerHTML = "";
-
     const all = homeStories();
 
     if (!all.length) {
+        homeFacts.textContent = "";
         return;
     }
 
@@ -5396,28 +5383,11 @@ function renderHomeFacts() {
         all.map(story => story.section).filter(Boolean)
     );
 
-    const freshCount = all.filter(story => story.newToday).length;
-
-    const facts = [
-        [all.length, "story worlds"],
-        [sections.size, "sections"],
-        [freshCount || "11 PM", freshCount ? "new tonight" : "new story daily"]
-    ];
-
-    facts.forEach(([value, label]) => {
-
-        const item = document.createElement("div");
-
-        const strong = document.createElement("strong");
-
-        strong.textContent = value;
-
-        item.appendChild(strong);
-        item.appendChild(document.createTextNode(label));
-
-        homeFacts.appendChild(item);
-
-    });
+    homeFacts.textContent = [
+        `${all.length} story worlds`,
+        `${sections.size} sections`,
+        "New story every night at 11 PM IST"
+    ].join("  ·  ");
 
 }
 
@@ -5449,7 +5419,6 @@ function renderSpotlightDots() {
 
             homeIndex = index;
             renderSpotlight();
-            startHomeRotation();
 
         });
 
@@ -5471,78 +5440,30 @@ function renderSpotlight() {
 
     const story = homeFeatured[homeIndex];
 
-    homeSpotlight.classList.add("is-switching");
+    if (spotlightImage) {
+        spotlightImage.src = story.avatar || "";
+        spotlightImage.alt = `${story.title} portrait`;
+    }
 
-    const apply = () => {
+    if (spotlightKicker) {
 
-        if (spotlightImage) {
-            spotlightImage.src = story.avatar || "";
-            spotlightImage.alt = `${story.title} portrait`;
-        }
+        spotlightKicker.textContent = [
+            story.section,
+            (story.genres || [])[0],
+            story.newToday ? "new today" : ""
+        ].filter(Boolean).join("  ·  ");
 
-        if (spotlightKicker) {
+    }
 
-            spotlightKicker.textContent = [
-                story.section,
-                (story.genres || [])[0],
-                story.newToday ? "new today" : ""
-            ].filter(Boolean).join("  ·  ");
+    if (spotlightTitle) {
+        spotlightTitle.textContent = story.title;
+    }
 
-        }
-
-        if (spotlightTitle) {
-            spotlightTitle.textContent = story.title;
-        }
-
-        if (spotlightHook) {
-            spotlightHook.textContent = story.hook || story.openingMessage || "";
-        }
-
-        homeSpotlight.classList.remove("is-switching");
-
-    };
-
-    if (prefersReducedMotion()) {
-        apply();
-    } else {
-        setTimeout(apply, 140);
+    if (spotlightHook) {
+        spotlightHook.textContent = story.hook || story.openingMessage || "";
     }
 
     renderSpotlightDots();
-
-}
-
-function startHomeRotation() {
-
-    stopHomeRotation();
-
-    if (
-        !homeFeatured.length ||
-        homeFeatured.length < 2 ||
-        prefersReducedMotion()
-    ) {
-        return;
-    }
-
-    homeTimer = setInterval(() => {
-
-        if (document.hidden) {
-            return;
-        }
-
-        homeIndex = (homeIndex + 1) % homeFeatured.length;
-        renderSpotlight();
-
-    }, HOME_ROTATE_MS);
-
-}
-
-function stopHomeRotation() {
-
-    if (homeTimer) {
-        clearInterval(homeTimer);
-        homeTimer = null;
-    }
 
 }
 
@@ -5725,15 +5646,20 @@ function renderHome() {
 
     homeFeatured = featuredHomeStories();
 
-    if (homeIndex >= homeFeatured.length) {
-        homeIndex = 0;
-    }
+    const now = new Date();
+    const dayIndex = Math.floor(
+        Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000
+    );
+
+    /* One story daily, no carousel. */
+    homeIndex = homeFeatured.length
+        ? dayIndex % homeFeatured.length
+        : 0;
 
     renderHomeFacts();
     renderSpotlight();
     renderHomePicks();
     renderHomeContinue();
-    startHomeRotation();
 
 }
 
@@ -5771,24 +5697,6 @@ if (tonightBtn) {
         const story = homeFeatured[dayIndex % homeFeatured.length];
 
         openStoryFromHome(story.id);
-
-    });
-
-}
-
-if (homeSpotlight) {
-
-    homeSpotlight.addEventListener("mouseenter", stopHomeRotation);
-
-    homeSpotlight.addEventListener("mouseleave", () => {
-
-        if (
-            document
-                .getElementById("page-home")
-                ?.classList.contains("active")
-        ) {
-            startHomeRotation();
-        }
 
     });
 
