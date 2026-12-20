@@ -422,6 +422,18 @@ select:focus-visible,
     line-height: 1.9;
 }
 
+#about li::marker {
+    color: var(--gold-soft);
+}
+
+#about li {
+    padding-left: 2px;
+}
+
+#about strong {
+    color: var(--text);
+}
+
 /* =====================================================
    STORY CARD — handwritten poster with stacked paper
    ===================================================== */
@@ -729,13 +741,18 @@ select:focus-visible,
 
     text-align: center;
 
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--line);
     border-radius: 24px;
 
     background:
+        radial-gradient(
+            circle at 50% 0%,
+            rgba(229, 192, 141, 0.1),
+            transparent 56%
+        ),
         linear-gradient(
             135deg,
-            rgba(229, 192, 141, 0.07),
+            rgba(229, 192, 141, 0.06),
             rgba(255, 255, 255, 0.02)
         );
 }
@@ -751,22 +768,47 @@ select:focus-visible,
 
     margin: 0 auto 25px;
 
-    color: var(--faint)9a6;
+    color: var(--muted);
     line-height: 1.7;
 }
 
 .custom-story button {
-    padding: 13px 25px;
+    padding: 14px 28px;
 
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 11px;
+    border: none;
+    border-radius: 999px;
 
-    background: #ffffff;
-    color: var(--ink);
+    background: var(--accent-grad);
+    color: #1a1310;
 
+    font-family: inherit;
+    font-size: 14px;
     font-weight: 700;
+    letter-spacing: 0.01em;
+
+    box-shadow:
+        0 14px 32px rgba(215, 154, 166, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
 
     cursor: pointer;
+
+    transition:
+        transform 0.2s ease,
+        filter 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.custom-story button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+
+    box-shadow:
+        0 18px 38px rgba(215, 154, 166, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.custom-story button:active {
+    transform: translateY(0) scale(0.98);
 }
 
 /* =====================================================
@@ -1521,14 +1563,15 @@ select option {
     left: 0;
     bottom: calc(100% + 12px);
 
-    width: 286px;
-    max-height: 232px;
+    width: min(286px, calc(100vw - 32px));
+    max-height: 254px;
 
-    padding: 11px;
+    padding: 12px 11px;
 
     display: none;
 
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, 38px);
+    justify-content: space-between;
 
     gap: 5px;
 
@@ -1543,19 +1586,28 @@ select option {
 
     z-index: 99999;
 
+    overflow-x: hidden;
     overflow-y: auto;
 
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    scrollbar-color: rgba(229, 192, 141, 0.28) transparent;
 }
 
 .emoji-picker::-webkit-scrollbar {
-    width: 6px;
+    width: 5px;
+}
+
+.emoji-picker::-webkit-scrollbar-track {
+    background: transparent;
 }
 
 .emoji-picker::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.16);
+    background: rgba(229, 192, 141, 0.28);
     border-radius: 99px;
+}
+
+.emoji-picker::-webkit-scrollbar-thumb:hover {
+    background: rgba(229, 192, 141, 0.46);
 }
 
 .emoji-picker.show {
@@ -1566,21 +1618,33 @@ select option {
     width: 38px;
     height: 38px;
 
+    display: grid;
+    place-items: center;
+
+    padding: 0;
+
     border: none;
     border-radius: 10px;
 
     background: transparent;
 
     font-size: 21px;
+    line-height: 1;
 
     cursor: pointer;
 
-    transition: 0.15s;
+    transition:
+        background 0.15s ease,
+        transform 0.15s ease;
 }
 
 .emoji-picker button:hover {
-    background: rgba(255,255,255,0.08);
-    transform: scale(1.15);
+    background: rgba(229, 192, 141, 0.12);
+    transform: scale(1.12);
+}
+
+.emoji-picker button:active {
+    transform: scale(0.96);
 }
 
 /* Spoken dialogue */
@@ -3581,17 +3645,31 @@ body.profile-open {
     width: 34px;
     height: 34px;
 
+    display: grid;
+    place-items: center;
+
+    padding: 0;
+
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 50%;
 
     background: rgba(255, 255, 255, 0.05);
     color: #d9d2e4;
 
-    font-size: 14px;
+    line-height: 1;
 
     cursor: pointer;
 
     transition: background 0.18s ease, color 0.18s ease;
+}
+
+.profile-close svg {
+    display: block;
+
+    width: 15px;
+    height: 15px;
+
+    pointer-events: none;
 }
 
 .profile-close:hover,
@@ -3735,10 +3813,24 @@ body.profile-open {
 }
 
 .profile-actions {
+    position: sticky;
+    bottom: -26px;
+    z-index: 5;
+
     display: flex;
     gap: 10px;
 
-    margin-top: 24px;
+    margin: 24px -26px -26px;
+    padding: 16px 26px 24px;
+
+    background: linear-gradient(
+        to top,
+        rgba(19, 17, 24, 0.99) 60%,
+        rgba(19, 17, 24, 0.9) 86%,
+        rgba(19, 17, 24, 0.55) 100%
+    );
+
+    backdrop-filter: blur(5px);
 }
 
 .profile-save,
@@ -3791,6 +3883,15 @@ body.profile-open {
         padding: 22px 20px calc(26px + env(safe-area-inset-bottom));
 
         border-radius: 22px 22px 0 0;
+    }
+
+    .profile-actions {
+        bottom: calc(-26px - env(safe-area-inset-bottom));
+
+        margin: 20px -20px calc(-26px - env(safe-area-inset-bottom));
+        padding: 14px 20px calc(20px + env(safe-area-inset-bottom));
+
+        border-radius: 0 0 22px 22px;
     }
 }
 
