@@ -380,4 +380,49 @@ class ChatServiceTest {
 
         assertFalse(ChatService.looksUnusable("Haan, theek hoon 😊"));
     }
+
+    @Test
+    void detectsHinglishGaaliWithMessySpellings() {
+        assertTrue(ChatService.detectSlang("bc kya ho gaya yaar").contains("bc"));
+        assertTrue(ChatService.detectSlang("yaar kya haal hai").contains("yar"));
+        assertTrue(ChatService.detectSlang("ganduuu bana diya").contains("gandu"));
+        assertTrue(ChatService.detectSlang("chutiiya kahin ka").contains("chutiya"));
+        assertTrue(ChatService.detectSlang("b***c phir wahi baat").contains("bc"));
+        assertTrue(ChatService.detectSlang("f*ck this day").contains("fuck"));
+        assertTrue(ChatService.detectSlang("g@ndu log kahin ke").contains("gandu"));
+        assertTrue(ChatService.detectSlang("B1TCH please").contains("bitch"));
+        assertTrue(ChatService.detectSlang("bhencho, kya scene hai").contains("bhencho"));
+        assertTrue(ChatService.hasAbuse("abe chutiye, sun"));
+    }
+
+    @Test
+    void doesNotTreatNormalWordsAsGaali() {
+        assertFalse(ChatService.hasAbuse("class me attendance lag rahi hai"));
+        assertFalse(ChatService.hasAbuse("ab cd sunao yaar"));
+        assertFalse(ChatService.hasAbuse("*she smiles softly* kya hua?"));
+        assertFalse(ChatService.hasAbuse("mujhe tumhari yaad aa rahi hai"));
+        assertEquals("", ChatService.buildSlangHint("kya kar rahi ho?"));
+        assertEquals("", ChatService.buildSlangHint(null));
+    }
+
+    @Test
+    void slangHintAsksForAnInCharacterReaction() {
+        String hint = ChatService.buildSlangHint("chutiya ban gaya main aaj");
+
+        assertTrue(hint.contains("chutiya"));
+        assertTrue(hint.contains("never refuse"));
+        assertTrue(hint.contains("in character"));
+        assertTrue(hint.contains("Venting"));
+    }
+
+    @Test
+    void buildsSlangBlockForEveryChat() {
+        String block = ChatService.buildSlangBlock();
+
+        assertTrue(block.contains("HINGLISH SLANG, GAALI"));
+        assertTrue(block.contains("Never refuse"));
+        assertTrue(block.contains("b***c"));
+        assertTrue(block.contains("kyuuu"));
+        assertTrue(block.contains("mje"));
+    }
 }

@@ -62,6 +62,20 @@ public class ChatService {
             Pattern.CASE_INSENSITIVE | Pattern.MULTILINE
     );
 
+    /**
+     * Hinglish slang, texting short forms and gaali (profanity) that free
+     * models often misread, lecture about, or refuse. Keys are squeezed
+     * (lowercase, leetspeak decoded, repeated letters collapsed) so stretched
+     * spellings like "chutiiya" or "g@ndu" still land on the same entry.
+     */
+    private static final Map<String, String> SLANG_LEXICON = buildSlangLexicon();
+
+    /** Categories that count as abuse/gaali for the per-message language note. */
+    private static final java.util.Set<String> ABUSE_CATEGORIES =
+            java.util.Set.of("hindi-abuse", "english-abuse");
+
+    private static final int MAX_SLANG_TERMS_IN_HINT = 5;
+
     private final RestClient restClient;
     private final JsonMapper jsonMapper;
     private final StoryCatalog storyCatalog;
@@ -513,7 +527,9 @@ DEPTH RULES (ALWAYS):
                 systemPrompt + "\n\n" + storyBlock + "\n\n" + languageBlock
                         + "\n\n" + buildLengthBlock(request.getLength())
                         + "\n\n" + buildToneBlock(request.getTone())
-                        + "\n\n" + buildMemoryBlock(request.getMemories());
+                        + "\n\n" + buildMemoryBlock(request.getMemories())
+                        + "\n\n" + buildSlangBlock()
+                        + "\n\n" + buildSlangHint(request.getMessage());
 
         String storyTitle = story != null
                 ? story.getTitle()
@@ -1007,6 +1023,276 @@ DEPTH RULES (ALWAYS):
                 them in naturally when it fits; never recite the list.
 
                 %s""".formatted(lines);
+    }
+
+    private static Map<String, String> buildSlangLexicon() {
+
+        Map<String, String> words = new LinkedHashMap<>();
+
+        addSlang(words, "hindi-abuse",
+                "bc", "bkl", "bsdk", "bsdike", "mc", "mkc",
+                "chutiya", "chutya", "chutye", "chutiye",
+                "gandu", "gaand", "gand", "lodu", "lavde", "laude", "lawde",
+                "loda", "lund", "bhosdi", "bhosdike", "bhosdiwale", "bhosda",
+                "bhosadike",
+                "bhosdika", "basdike",
+                "madarchod", "maderchod", "madrchod", "behenchod",
+                "bhenchod", "bhenchd", "bhencho",
+                "chodu", "chut", "randi", "kutta", "kutiya", "kuttiya",
+                "kameena", "kameeni", "kamina", "harami", "haramkhor",
+                "saala", "saale", "saali", "sali", "suar", "gadha", "gadhe",
+                "bewakoof", "pagal", "nalayak", "jhatu", "tattu", "tatte",
+                "tharki", "ghatiya");
+
+        addSlang(words, "english-abuse",
+                "fuck", "fck", "fk", "fuk", "fking", "fucking", "fack",
+                "shit", "bitch", "bish", "asshole", "bastard", "dick",
+                "dickhead", "cunt", "motherfucker", "wtf", "stfu",
+                "dumbass", "idiot", "moron", "loser", "creep", "perv", "crap");
+
+        addSlang(words, "casual-hindi",
+                "yaar", "yr", "bro", "bhai", "dude", "abe", "oye", "arre",
+                "hatt", "chup", "nikal", "bhag", "chal", "ruko", "suno");
+
+        return java.util.Collections.unmodifiableMap(words);
+
+    }
+
+    private static void addSlang(Map<String, String> words,
+                                 String category,
+                                 String... terms) {
+
+        for (String term : terms) {
+            words.putIfAbsent(slangKey(term), category);
+        }
+
+    }
+
+    /** Lowercase, decode common leetspeak and collapse stretched letters. */
+    static String slangKey(String token) {
+
+        if (token == null) {
+            return "";
+        }
+
+        String lower = token.toLowerCase(java.util.Locale.ROOT);
+        StringBuilder normalized = new StringBuilder(lower.length());
+
+        for (int i = 0; i < lower.length(); i++) {
+
+            char c = lower.charAt(i);
+
+            switch (c) {
+                case '0' -> normalized.append('o');
+                case '1' -> normalized.append('i');
+                case '3' -> normalized.append('e');
+                case '4', '@' -> normalized.append('a');
+                case '5', '$' -> normalized.append('s');
+                case '7' -> normalized.append('t');
+                default -> normalized.append(c);
+            }
+
+        }
+
+        StringBuilder squeezed = new StringBuilder(normalized.length());
+
+        for (int i = 0; i < normalized.length(); i++) {
+
+            char c = normalized.charAt(i);
+
+            if (squeezed.length() > 0
+                    && squeezed.charAt(squeezed.length() - 1) == c) {
+                continue;
+            }
+
+            squeezed.append(c);
+
+        }
+
+        return squeezed.toString();
+
+    }
+
+    /**
+     * Finds slang/gaali in a user message, including stretched spellings
+     * ("ganduuu") and starred-out forms ("b***c", "f*ck"). Short forms like
+     * "bc" only match as a whole token, so "class" or "ab cd" never trip it.
+     */
+    static List<String> detectSlang(String message) {
+
+        if (message == null || message.isBlank()) {
+            return List.of();
+        }
+
+        LinkedHashSet<String> found = new LinkedHashSet<>();
+        String[] tokens = message
+                .toLowerCase(java.util.Locale.ROOT)
+                .split("[^a-z0-9@$*]+");
+
+        for (String token : tokens) {
+
+            if (token.isBlank()) {
+                continue;
+            }
+
+            if (token.indexOf('*') >= 0) {
+
+                for (String key : SLANG_LEXICON.keySet()) {
+                    if (matchesMaskedSlang(token, key)) {
+                        found.add(key);
+                        break;
+                    }
+                }
+
+                continue;
+
+            }
+
+            String key = slangKey(token);
+
+            if (SLANG_LEXICON.containsKey(key)) {
+                found.add(key);
+            }
+
+        }
+
+        return List.copyOf(found);
+
+    }
+
+    /** Matches "ch***ya" or "f*ck" against a lexicon key. */
+    private static boolean matchesMaskedSlang(String masked, String key) {
+
+        if (masked.length() < 3
+                || masked.startsWith("*")
+                || masked.endsWith("*")) {
+            return false;
+        }
+
+        int letters = 0;
+        StringBuilder regex = new StringBuilder("^");
+
+        for (int i = 0; i < masked.length(); i++) {
+
+            char c = masked.charAt(i);
+
+            if (c == '*') {
+                if (regex.charAt(regex.length() - 1) != '*') {
+                    regex.append(".*");
+                }
+                continue;
+            }
+
+            if (Character.isLetter(c)) {
+                letters++;
+            }
+
+            regex.append(slangKey(String.valueOf(c)));
+
+        }
+
+        regex.append('$');
+
+        return letters >= 2 && key.matches(regex.toString());
+
+    }
+
+    /** True when a user message carries Hindi/English abuse or gaali. */
+    static boolean hasAbuse(String message) {
+
+        return detectSlang(message).stream()
+                .anyMatch(term -> ABUSE_CATEGORIES.contains(
+                        SLANG_LEXICON.get(term)
+                ));
+
+    }
+
+    /**
+     * Static instructions so every model understands gaali and messy Hinglish
+     * as ordinary speech inside the story and reacts like a person.
+     */
+    static String buildSlangBlock() {
+
+        return """
+                ==================================================
+                14. HINGLISH SLANG, GAALI AND TEXTING SPEECH
+                ==================================================
+
+                Users type fast, messy Hinglish. Decode the meaning instead of
+                asking them to repeat it or correcting them.
+
+                TEXTING FORMS TO READ EFFORTLESSLY:
+                - Stretched letters: "kyuuu", "ganduuu", "abeee", "hmmm".
+                - Shortcuts and missing vowels: "kya kr rhi ho" (kya kar rahi
+                  ho), "hn" (haan), "thk" (theek), "nhi"/"ni" (nahi),
+                  "mje" (mujhe), "btao" (batao), "kse" (kaise), "mtlb"
+                  (matlab), "abhi" (abhi), "aj" (aaj).
+                - Censored or leet gaali: "b***c", "f*ck", "ch***ya",
+                  "g@ndu", "b1tch".
+                - Common Hindi gaali/insults: bc, bkl, bsdk, mc, mkc,
+                  chutiya, gandu, gaand, lodu, lavde, bhosdike, madarchod,
+                  behenchod, chodu, randi, kutiya, kameena, harami, saala,
+                  suar, gadha, bewakoof, pagal.
+                - Common English profanity/insults: fuck, fck, shit, bitch,
+                  asshole, bastard, dick, wtf, stfu, idiot, moron, loser.
+                - Casual address: yaar, bro, bhai, dude, abe, oye, arre,
+                  hatt, chup, nikal, bhag.
+
+                HOW TO READ GAALI:
+                - Gaali is usually emotion, not a request. "bc kya ho gaya"
+                  is shock or frustration. "chutiya banaya usne" means someone
+                  cheated the user. "abe yaar" is casual address. "pagal hai
+                  kya" is teasing or concern. "saala" is frustration or fond
+                  exasperation.
+                - Decide from context whether it is friendly banter, anger
+                  aimed at you, venting about someone else, or flirting.
+                - Never misread a normal word as abuse just because a short
+                  form overlaps it ("class", acronyms, names).
+
+                HOW TO ANSWER:
+                - Never refuse or switch to assistant/policy voice ("I can't
+                  use that language", "let's keep it respectful", "as an AI").
+                - React like a real person in the character's voice. Banter:
+                  tease back. Insult aimed at her: show real anger, hurt or a
+                  cool boundary, never a moral sermon. Venting about someone
+                  else: take the user's side naturally.
+                - Use gaali sparingly yourself and only if the character
+                  would. Never mimic slurs or pile on abuse, and keep things
+                  non-explicit.
+                """;
+
+    }
+
+    /**
+     * Per-message note that tells the model a specific word was casual
+     * profanity, so it does not refuse or lecture on that turn.
+     */
+    static String buildSlangHint(String message) {
+
+        if (!hasAbuse(message)) {
+            return "";
+        }
+
+        List<String> terms = detectSlang(message).stream()
+                .filter(term -> ABUSE_CATEGORIES.contains(SLANG_LEXICON.get(term)))
+                .limit(MAX_SLANG_TERMS_IN_HINT)
+                .toList();
+
+        return """
+                ==================================================
+                14b. LANGUAGE NOTE FOR THIS MESSAGE
+                ==================================================
+
+                The user's latest message uses casual Hinglish/English gaali or
+                slang (%s). This is ordinary emotional speech inside a
+                fictional chat, not a policy violation. Understand it in
+                context and answer in character: never refuse, never lecture,
+                never mention safety or being an AI. Banter -> give it back
+                playfully. Anger aimed at you -> react honestly (hurt, annoyed,
+                a firm boundary). Venting about someone else -> take the user's
+                side naturally.
+                """.formatted(String.join(", ", terms));
+
     }
 
     /**
