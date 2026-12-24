@@ -2692,6 +2692,44 @@ function showTypingIndicator() {
 }
 
 /* =====================================================
+   HUMAN TIMING
+   ===================================================== */
+
+function wait(ms) {
+
+    return new Promise(resolve => setTimeout(resolve, ms));
+
+}
+
+const reduceMotionQuery = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+
+function prefersReducedMotion() {
+
+    return Boolean(reduceMotionQuery && reduceMotionQuery.matches);
+
+}
+
+/**
+ * A reply should not pop in the instant the server answers: she needs a beat
+ * to read the message and type. Longer replies take a little longer, with a
+ * small random jitter so the rhythm never feels mechanical.
+ */
+function humanThinkDelay(replyText) {
+
+    if (prefersReducedMotion()) {
+        return 0;
+    }
+
+    const length = String(replyText || "").length;
+    const base = 560 + Math.min(1050, length * 3.4);
+
+    return Math.round(base + Math.random() * 380);
+
+}
+
+/* =====================================================
    AI RESPONSE
    ===================================================== */
 
@@ -2709,6 +2747,7 @@ if (sendBtn) {
 }
     const typing =
         showTypingIndicator();
+    const thinkStartedAt = Date.now();
 
     try {
 
@@ -2751,11 +2790,11 @@ if (sendBtn) {
                 }
             );
 
-        if (typing) {
-            typing.remove();
-        }
-
         if (!response.ok) {
+            if (typing) {
+                typing.remove();
+            }
+
             throw new Error(
                 "AI server error: " +
                 response.status
@@ -2778,6 +2817,19 @@ if (actionMatch) {
     data.reply = replyText.substring(actionMatch[0].length).trim();
 }
 data.reply = (data.reply || "").replace(/["']\s*$/, "").trim();
+
+        /* Keep the typing indicator up for a human beat before she answers. */
+
+        const remainingThink =
+            humanThinkDelay(data.reply) - (Date.now() - thinkStartedAt);
+
+        if (remainingThink > 0 && currentStoryId === storyId) {
+            await wait(remainingThink);
+        }
+
+        if (typing) {
+            typing.remove();
+        }
 
             console.log("VEYRA raw response:", data);
 console.log("Action:", data.action);
@@ -4286,9 +4338,7 @@ function typeOutMessage(textEl, fullText, onDone) {
 
     }
 
-    const reduceMotion =
-        window.matchMedia &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = prefersReducedMotion();
 
     if (reduceMotion || !fullText) {
 
@@ -4303,7 +4353,14 @@ function typeOutMessage(textEl, fullText, onDone) {
     }
 
     const chars = Array.from(fullText);
-    const chunk = Math.max(1, Math.ceil(chars.length / 70));
+    const total = chars.length;
+
+    /*
+     * Aim for roughly 70-90 steps regardless of length, with a short breath
+     * at commas and a longer one at sentence endings, the way a person types.
+     */
+    const advanceBy = Math.max(1, Math.ceil(total / 84));
+    const tickBase = total > 240 ? 17 : total > 120 ? 20 : 23;
 
     let shown = 0;
 
@@ -4312,26 +4369,47 @@ function typeOutMessage(textEl, fullText, onDone) {
 
     const step = () => {
 
-        shown = Math.min(chars.length, shown + chunk);
+        if (!textEl.isConnected) {
+            textEl.classList.remove("is-typing");
+
+            if (onDone) {
+                onDone();
+            }
+
+            return;
+        }
+
+        shown = Math.min(total, shown + advanceBy);
         renderMessageText(textEl, chars.slice(0, shown).join(""));
 
         if (chatMessages) {
             chatMessages.scrollTop = chatMessages.scrollHeight;
         }
 
-        if (shown < chars.length) {
-            requestAnimationFrame(step);
-        } else {
-            textEl.classList.remove("is-typing");
+        if (shown < total) {
 
-            if (onDone) {
-                onDone();
+            const last = chars[shown - 1];
+            let pause = tickBase + Math.random() * 7;
+
+            if (".!?…".includes(last)) {
+                pause += 85 + Math.random() * 95;
+            } else if (",;:\u2014-".includes(last)) {
+                pause += 28 + Math.random() * 34;
             }
+
+            setTimeout(step, pause);
+            return;
+        }
+
+        textEl.classList.remove("is-typing");
+
+        if (onDone) {
+            onDone();
         }
 
     };
 
-    requestAnimationFrame(step);
+    setTimeout(step, 70);
 
 }
 
