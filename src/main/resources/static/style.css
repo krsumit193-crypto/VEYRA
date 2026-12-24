@@ -1782,6 +1782,23 @@ select option {
     display: none;
 }
 
+/* Inline SVG icons inside the floating message action buttons */
+
+.msg-copy svg,
+.msg-regen svg,
+.msg-speak svg,
+.msg-pin svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+}
+
+.msg-react svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+}
+
 /* Copy button on AI replies */
 
 .msg-copy {

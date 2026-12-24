@@ -1558,6 +1558,61 @@ function regenerateLastReply() {
 }
 
 /* =====================================================
+   MESSAGE ICONS
+   Monochrome inline SVG so the action buttons do not
+   depend on platform emoji/replacement glyphs.
+   ===================================================== */
+
+const MSG_ICONS = {
+
+    copy:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<rect x="9" y="9" width="11" height="11" rx="2"/>' +
+        '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>' +
+        "</svg>",
+
+    regen:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M21 12a9 9 0 1 1-2.6-6.4"/>' +
+        '<path d="M21 3v6h-6"/>' +
+        "</svg>",
+
+    speak:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M4 9v6h4l5 4V5L8 9H4z"/>' +
+        '<path d="M16.5 9.5a4 4 0 0 1 0 5"/>' +
+        '<path d="M19 7a7 7 0 0 1 0 10"/>' +
+        "</svg>",
+
+    stop:
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+        '<rect x="6" y="6" width="12" height="12" rx="2"/>' +
+        "</svg>",
+
+    react:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="9.2"/>' +
+        '<path d="M8 14.2c1 1.5 2.3 2.2 4 2.2s3-.7 4-2.2"/>' +
+        '<path d="M8.6 9.4h.01M15.4 9.4h.01" stroke-width="2.2"/>' +
+        "</svg>",
+
+    pin:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M12 17v5"/>' +
+        '<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/>' +
+        "</svg>"
+
+};
+
+function setMessageIcon(button, name) {
+
+    if (button && MSG_ICONS[name]) {
+        button.innerHTML = MSG_ICONS[name];
+    }
+
+}
+
+/* =====================================================
    CREATE MESSAGE ELEMENT
    ===================================================== */
 
@@ -1702,7 +1757,7 @@ if (
 
         copyBtn.type = "button";
         copyBtn.classList.add("msg-copy");
-        copyBtn.textContent = "⧉";
+        setMessageIcon(copyBtn, "copy");
         copyBtn.title = "Copy reply";
         copyBtn.setAttribute("aria-label", "Copy reply");
 
@@ -1726,7 +1781,7 @@ if (
 
         regenBtn.type = "button";
         regenBtn.classList.add("msg-regen");
-        regenBtn.textContent = "↻";
+        setMessageIcon(regenBtn, "regen");
         regenBtn.title = "Regenerate reply";
         regenBtn.setAttribute("aria-label", "Regenerate reply");
 
@@ -1743,7 +1798,7 @@ if (
 
         speakBtn.type = "button";
         speakBtn.classList.add("msg-speak");
-        speakBtn.textContent = "\u266A";
+        setMessageIcon(speakBtn, "speak");
         speakBtn.title = "Read aloud";
         speakBtn.setAttribute("aria-label", "Read aloud");
 
@@ -1774,7 +1829,7 @@ if (
 
         reactBtn.type = "button";
         reactBtn.classList.add("msg-react");
-        reactBtn.textContent = "\u263A";
+        setMessageIcon(reactBtn, "react");
         reactBtn.title = "React to this message";
         reactBtn.setAttribute(
             "aria-label",
@@ -1847,7 +1902,7 @@ if (
 
         pinBtn.type = "button";
         pinBtn.classList.add("msg-pin");
-        pinBtn.textContent = "\uD83D\uDCCC";
+        setMessageIcon(pinBtn, "pin");
         pinBtn.title = "Pin to memory";
         pinBtn.setAttribute("aria-label", "Pin to memory");
         pinBtn.setAttribute("aria-pressed", "false");
@@ -5505,7 +5560,7 @@ function stopReading() {
     if (speakingButton) {
 
         speakingButton.classList.remove("is-speaking");
-        speakingButton.textContent = "\u266A";
+        setMessageIcon(speakingButton, "speak");
         speakingButton.title = "Read aloud";
         speakingButton.setAttribute("aria-label", "Read aloud");
 
@@ -5564,7 +5619,7 @@ function readAloud(button, text) {
     speakingButton = button;
 
     button.classList.add("is-speaking");
-    button.textContent = "\u25A0";
+    setMessageIcon(button, "stop");
     button.title = "Stop reading";
     button.setAttribute("aria-label", "Stop reading");
 
