@@ -4245,28 +4245,36 @@ const SUGGESTION_SETS = {
         "Kya hua? mujhe batao na...",
         "Tum theek ho?",
         "Achha... chhodo, baad me batao",
-        "Paas aao na, baat karo"
+        "Paas aao na, baat karo",
+        "Itna chup kyun ho?",
+        "Sach me? yeh toh mushkil hai"
     ],
 
     playful: [
         "Achha? phir kya hua?",
         "Tumhe sharam bhi nahi aati \uD83D\uDE0F",
         "Hmm... aur bolo",
-        "Sach me? mujhe yakeen nahi"
+        "Sach me? mujhe yakeen nahi",
+        "Haww, ab toh maafi do \uD83D\uDE0C",
+        "Achha ji, humse baat nahi?"
     ],
 
     warm: [
         "Aur sunao na",
         "Tumhari yaad aayi thi aaj",
         "Sach me? yeh achha laga",
-        "Phir kya kiya tumne?"
+        "Phir kya kiya tumne?",
+        "Tum bhi na... hamesha aise hi ho",
+        "Aaj thoda waqt saath guzaaro na"
     ],
 
     neutral: [
         "Phir kya hua?",
         "Sach me? aage batao",
         "Abhi kya kar rahe ho?",
-        "Achha, phir?"
+        "Achha, phir?",
+        "Hmm... batao na",
+        "Aur phir? kuch hua?"
     ]
 
 };
