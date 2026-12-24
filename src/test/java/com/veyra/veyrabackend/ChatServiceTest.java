@@ -298,6 +298,34 @@ class ChatServiceTest {
     }
 
     @Test
+    void stripsMarkdownNoiseAndHelpdeskSignoffsFromReplies() {
+        assertEquals(
+                "Haan, batao na.",
+                ChatService.humanizeText("I'm just an AI assistant, Haan, batao na.")
+        );
+        assertEquals(
+                "Tum galat nahi ho.",
+                ChatService.humanizeText("**Tum galat nahi ho.** Let me know if you need anything else.")
+        );
+        assertEquals(
+                "Haan, sun rahi hoon.",
+                ChatService.humanizeText("```json\nHaan, sun rahi hoon.\n```")
+        );
+        assertEquals(
+                "Woh halki si hansi... chup ho gayi...",
+                ChatService.humanizeText("Woh halki si hansi... chup ho gayi........")
+        );
+        assertEquals(
+                "*Dheere se muskuraati hai*",
+                ChatService.humanizeText("*Dheere se muskuraati hai*")
+        );
+        assertEquals(
+                "Chalo, baitho.",
+                ChatService.humanizeText("## Chalo, `baitho`.")
+        );
+    }
+
+    @Test
     void buildsShortLengthBlock() {
         String block = ChatService.buildLengthBlock("short");
 

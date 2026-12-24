@@ -1980,9 +1980,27 @@ DEPTH RULES (ALWAYS):
         }
 
         String text = value.trim()
-                .replaceAll("(?i)^as an ai( language model)?[,:]?\\s*", "")
-                .replaceAll("(?i)\\bas an ai( language model)?[,:]?\\s*", "")
-                .replaceAll("(?i)^i'?m just an ai[,:]?\\s*", "")
+                /* Fences some free models wrap around their answer. */
+                .replaceAll("(?s)^```[a-zA-Z]*\\s*", "")
+                .replaceAll("(?s)\\s*```$", "")
+                .replaceAll("[\\u200B-\\u200D\\uFEFF]", "")
+                .trim()
+                /* Assistant / model disclaimers anywhere in the sentence. */
+                .replaceAll("(?i)\\bas an ai(?: language model| assistant| chatbot)?\\b[,:]?\\s*", "")
+                .replaceAll("(?i)^(?:i'?m|i am)(?: just| only)? an ai(?: language model| assistant| chatbot)?\\b[,:.]?\\s*", "")
+                /* Helpdesk sign-offs a real person would not type mid-scene. */
+                .replaceAll(
+                        "(?i)\\s*(?:let me know if (?:you )?(?:need|want) (?:anything|any)[^.!?\\n]*"
+                                + "|hope (?:this|that) helps[^.!?\\n]*"
+                                + "|feel free to (?:ask|reach out)[^.!?\\n]*)[.!?]?\\s*$",
+                        ""
+                )
+                /* Bold/code markdown, while leaving single-star actions alone. */
+                .replaceAll("\\*\\*([^*\\n]+)\\*\\*", "$1")
+                .replaceAll("__([^_\\n]+)__", "$1")
+                .replaceAll("`([^`\\n]+)`", "$1")
+                .replaceAll("(?m)^#{1,6}\\s+", "")
+                .replaceAll("\\.{4,}", "...")
                 .replaceAll("[ \\t]{2,}", " ")
                 .trim();
 
