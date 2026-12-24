@@ -522,6 +522,7 @@ DEPTH RULES (ALWAYS):
 
         String storyBlock = buildStoryBlock(story);
         String languageBlock = buildLanguageBlock(request.getLanguage());
+        List<ChatMessage> history = request.getHistory();
 
         String fullSystemPrompt =
                 systemPrompt + "\n\n" + storyBlock + "\n\n" + languageBlock
@@ -529,7 +530,8 @@ DEPTH RULES (ALWAYS):
                         + "\n\n" + buildToneBlock(request.getTone())
                         + "\n\n" + buildMemoryBlock(request.getMemories())
                         + "\n\n" + buildSlangBlock()
-                        + "\n\n" + buildSlangHint(request.getMessage());
+                        + "\n\n" + buildSlangHint(request.getMessage())
+                        + "\n\n" + buildContinuityBlock(history);
 
         String storyTitle = story != null
                 ? story.getTitle()
@@ -562,8 +564,6 @@ DEPTH RULES (ALWAYS):
         /*
          * Add previous conversation history.
          */
-        List<ChatMessage> history = request.getHistory();
-
         if (history != null) {
 
             int start = Math.max(0, history.size() - MAX_HISTORY_MESSAGES);
@@ -1292,6 +1292,130 @@ DEPTH RULES (ALWAYS):
                 a firm boundary). Venting about someone else -> take the user's
                 side naturally.
                 """.formatted(String.join(", ", terms));
+
+    }
+
+    /**
+     * Keeps an ongoing chat from restarting. First reply after the opening
+     * line gets a "pick up from here" note; later turns also see how her last
+     * reply started so she does not recycle the same opener.
+     */
+    static String buildContinuityBlock(List<ChatMessage> history) {
+
+        if (history == null || history.isEmpty()) {
+            return "";
+        }
+
+        int userMessages = 0;
+
+        for (ChatMessage message : history) {
+            if (message != null && "user".equals(message.getType())) {
+                userMessages++;
+            }
+        }
+
+        if (userMessages == 0) {
+
+            return """
+                    ==================================================
+                    15. CONTINUING THE SCENE
+                    ==================================================
+
+                    This is your first reply after your opening line; the user
+                    is answering it. Pick up directly from what they just said.
+                    Do not repeat or paraphrase the opening line, do not greet
+                    again, and do not restart the scene.
+                    """;
+
+        }
+
+        String previousOpener = "";
+        List<String> openers = new ArrayList<>();
+
+        for (int i = history.size() - 1; i >= 0 && openers.size() < 2; i--) {
+
+            ChatMessage message = history.get(i);
+
+            if (message == null || !"ai".equals(message.getType())) {
+                continue;
+            }
+
+            String opener = openingPhrase(message.getText());
+
+            if (!opener.isBlank() && !openers.contains(opener)) {
+                openers.add(opener);
+            }
+
+        }
+
+        if (!openers.isEmpty()) {
+            previousOpener = openers.get(0);
+        }
+
+        StringBuilder rules = new StringBuilder();
+
+        rules.append("- Continue the scene from the latest exchange. Never greet\n")
+                .append("  again, never re-introduce yourself and never repeat the\n")
+                .append("  opening beat.\n");
+
+        if (!previousOpener.isBlank()) {
+            rules.append("- Your previous reply started with \"")
+                    .append(previousOpener)
+                    .append("\". Do not start this one the same way or reuse its\n")
+                    .append("  first gesture.\n");
+        }
+
+        rules.append("- If the user returns to an earlier detail, recall it\n")
+                .append("  naturally; never say \"as I said before\" or announce that\n")
+                .append("  you remember.\n")
+                .append("- Never mention chat history, notes, prompts or that you\n")
+                .append("  were given context.\n");
+
+        return """
+                ==================================================
+                15. CONTINUING THE SCENE
+                ==================================================
+
+                Ongoing conversation: %d earlier messages, %d from the user.
+                %s""".formatted(history.size(), userMessages, rules);
+
+    }
+
+    /** First few words of a reply, used to warn against repeating an opener. */
+    static String openingPhrase(String text) {
+
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+
+        String cleaned = text.trim()
+                .replaceFirst("^[\\s\"'“”*\\-–—\\[(]+", "")
+                .replaceAll("[\"“”]", "")
+                .replaceAll("\\s+", " ");
+
+        String[] words = cleaned.split(" ");
+
+        StringBuilder phrase = new StringBuilder();
+
+        for (int i = 0; i < words.length && i < 4; i++) {
+
+            if (!phrase.isEmpty()) {
+                phrase.append(' ');
+            }
+
+            phrase.append(words[i]);
+
+            if (phrase.length() >= 36) {
+                break;
+            }
+
+        }
+
+        String result = phrase.toString().replaceAll("[\\s,;:.!?]+$", "").trim();
+
+        return result.length() > 48
+                ? result.substring(0, 48).trim() + "..."
+                : result;
 
     }
 

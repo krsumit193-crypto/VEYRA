@@ -425,4 +425,53 @@ class ChatServiceTest {
         assertTrue(block.contains("kyuuu"));
         assertTrue(block.contains("mje"));
     }
+
+    @Test
+    void firstReplyAfterOpeningDoesNotRestartTheScene() {
+        ChatMessage opening = chatMessage("ai", "finally tumne mujhe notice kiya.");
+
+        String block = ChatService.buildContinuityBlock(List.of(opening));
+
+        assertEquals("", ChatService.buildContinuityBlock(null));
+        assertEquals("", ChatService.buildContinuityBlock(List.of()));
+        assertTrue(block.contains("CONTINUING THE SCENE"));
+        assertTrue(block.contains("Do not repeat or paraphrase the opening line"));
+    }
+
+    @Test
+    void ongoingChatsCarryThePreviousOpenerAndTurnCount() {
+        List<ChatMessage> history = List.of(
+                chatMessage("user", "kya kar rahi ho?"),
+                chatMessage("ai", "\"Tumhe kya lagta hai?\" Main kuch nahi bol rahi."),
+                chatMessage("user", "bas aise hi poocha"),
+                chatMessage("ai", "Hmm... baat badal do.")
+        );
+
+        String block = ChatService.buildContinuityBlock(history);
+
+        assertTrue(block.contains("4 earlier messages, 2 from the user"));
+        assertTrue(block.contains("Hmm... baat badal do"));
+        assertTrue(block.contains("Never greet"));
+        assertFalse(block.contains("first reply after your opening line"));
+    }
+
+    @Test
+    void openingPhraseStripsQuotesAndLimitsLength() {
+        assertEquals(
+                "Tumhe kya lagta hai",
+                ChatService.openingPhrase("\"Tumhe kya lagta hai?\" Main kuch nahi bol rahi.")
+        );
+        assertEquals("", ChatService.openingPhrase("   "));
+        assertEquals(
+                "Meera achanak se ruk",
+                ChatService.openingPhrase("Meera achanak se ruk jaati hai. Uski nazrein neeche ho jaati hain.")
+        );
+    }
+
+    private static ChatMessage chatMessage(String type, String text) {
+        ChatMessage message = new ChatMessage();
+        message.setType(type);
+        message.setText(text);
+        return message;
+    }
 }
