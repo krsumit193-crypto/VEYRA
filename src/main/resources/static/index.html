@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
 
 </head>
 
@@ -35,6 +35,15 @@
         <!-- ================= HOME PAGE ================= -->
 
         <div class="page-view active" id="page-home" data-page="home">
+
+        <!-- Ambient backdrop: soft drifting light, pure decoration -->
+
+        <div class="home-ambient" aria-hidden="true">
+            <span class="ambient-orb ambient-orb-gold"></span>
+            <span class="ambient-orb ambient-orb-rose"></span>
+            <span class="ambient-orb ambient-orb-violet"></span>
+            <span class="ambient-grid"></span>
+        </div>
 
         <!-- ================= HERO ================= -->
 
@@ -86,6 +95,14 @@
 
                 <figure class="spotlight-media">
                     <img id="spotlightImage" alt="" loading="lazy">
+
+                    <div class="spotlight-live" aria-hidden="true">
+                        <span class="spotlight-live-dot"></span>
+                        <span class="spotlight-live-label">She's typing</span>
+                        <span class="spotlight-live-dots">
+                            <i></i><i></i><i></i>
+                        </span>
+                    </div>
                 </figure>
 
                 <div class="spotlight-body">
@@ -121,7 +138,7 @@
 
         <!-- ================= TONIGHT'S PICKS ================= -->
 
-        <section class="home-rail" id="homePicksSection">
+        <section class="home-rail reveal" id="homePicksSection">
 
             <div class="home-rail-head">
 
@@ -143,7 +160,7 @@
         <!-- ================= CONTINUE ================= -->
 
         <section
-            class="home-rail"
+            class="home-rail reveal"
             id="homeContinueSection"
             hidden
         >
@@ -167,9 +184,9 @@
 
         <!-- ================= WHAT'S DIFFERENT ================= -->
 
-        <section class="home-cards">
+        <section class="home-cards reveal">
 
-            <article class="home-card">
+            <article class="home-card reveal-item">
                 <h4>Pin the details</h4>
                 <p>
                     Pin any line to story memory and she weaves it into later
@@ -177,7 +194,7 @@
                 </p>
             </article>
 
-            <article class="home-card">
+            <article class="home-card reveal-item">
                 <h4>Talk, don't type</h4>
                 <p>
                     Use the mic to speak your line, or tap the note on any reply
@@ -185,7 +202,7 @@
                 </p>
             </article>
 
-            <article class="home-card">
+            <article class="home-card reveal-item">
                 <h4>Set the mood</h4>
                 <p>
                     Flirty, playful, soft, bold or moody. Change her tone mid-chat
@@ -939,7 +956,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=27"></script>
+    <script src="script.js?v=28"></script>
 
 
 </body>

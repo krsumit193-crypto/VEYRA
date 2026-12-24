@@ -5694,6 +5694,7 @@ const tonightBtn = document.getElementById("tonightBtn");
 
 let homeFeatured = [];
 let homeIndex = 0;
+let homeRevealObserver = null;
 
 function homeStories() {
 
@@ -5842,12 +5843,13 @@ function renderHomePickRow(container, stories, mode) {
 
     container.innerHTML = "";
 
-    stories.forEach(story => {
+    stories.forEach((story, index) => {
 
         const button = document.createElement("button");
 
         button.type = "button";
-        button.className = "home-pick";
+        button.className = "home-pick reveal-item";
+        button.style.setProperty("--i", index);
 
         const image = document.createElement("img");
 
@@ -5995,6 +5997,58 @@ function renderHomeContinue() {
 
 }
 
+/**
+ * Reveals the rails and feature columns as they scroll into view. The CSS
+ * only hides sections after the page is marked ready, so content never
+ * disappears if the observer is unavailable.
+ */
+function initHomeReveal() {
+
+    const homePage = document.getElementById("page-home");
+
+    if (!homePage) {
+        return;
+    }
+
+    const sections = homePage.querySelectorAll(".reveal:not(.in-view)");
+
+    if (!sections.length) {
+        return;
+    }
+
+    if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
+        sections.forEach(section => section.classList.add("in-view"));
+        return;
+    }
+
+    homePage.classList.add("home-reveal-ready");
+
+    if (!homeRevealObserver) {
+
+        homeRevealObserver = new IntersectionObserver(entries => {
+
+            entries.forEach(entry => {
+
+                if (!entry.isIntersecting) {
+                    return;
+                }
+
+                entry.target.classList.add("in-view");
+                homeRevealObserver.unobserve(entry.target);
+
+            });
+
+        }, {
+            threshold: 0.12,
+            rootMargin: "0px 0px -6% 0px"
+        });
+
+    }
+
+    sections.forEach(section => homeRevealObserver.observe(section));
+
+}
+
 function renderHome() {
 
     if (!homeSpotlight || !homeStories().length) {
@@ -6017,6 +6071,7 @@ function renderHome() {
     renderSpotlight();
     renderHomePicks();
     renderHomeContinue();
+    initHomeReveal();
 
 }
 
