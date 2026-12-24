@@ -227,6 +227,9 @@ public class ChatStore {
             message.setEmotion(trim(source.getEmotion(), 40));
             message.setReaction(trim(source.getReaction(), 16));
             message.setTime(trim(source.getTime(), 40));
+            message.setTs(source.getTs() != null && source.getTs() > 0
+                    ? source.getTs()
+                    : null);
 
             if (message.getText().isBlank()) {
                 continue;

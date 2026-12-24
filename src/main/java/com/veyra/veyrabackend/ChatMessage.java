@@ -9,6 +9,15 @@ public class ChatMessage {
     private String emotion;
     private String reaction;
     private String time;
+    private Long ts;
+
+    public Long getTs() {
+        return ts;
+    }
+
+    public void setTs(Long ts) {
+        this.ts = ts;
+    }
 
     public String getId() {
         return id;

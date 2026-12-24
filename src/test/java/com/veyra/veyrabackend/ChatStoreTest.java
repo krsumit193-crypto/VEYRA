@@ -245,6 +245,17 @@ class ChatStoreTest {
     }
 
     @Test
+    void keepsClientTimestampForDayDividers() {
+
+        ChatMessage stamped = message("m1", "hello");
+        stamped.setTs(1766550000000L);
+
+        store().save("story1", List.of(stamped));
+
+        assertEquals(1766550000000L, store().get("story1").getMessages().get(0).getTs());
+    }
+
+    @Test
     void skipsChatsWithoutMessagesWhenListing() {
 
         ChatStore chatStore = store();

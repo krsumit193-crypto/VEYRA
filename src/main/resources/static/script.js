@@ -626,6 +626,84 @@ function getCurrentTime() {
 
 }
 
+function messageDayKey(ts) {
+
+    const date = ts ? new Date(Number(ts)) : new Date();
+    const safe = Number.isNaN(date.getTime()) ? new Date() : date;
+
+    return `${safe.getFullYear()}-${safe.getMonth()}-${safe.getDate()}`;
+
+}
+
+function messageDayLabel(ts) {
+
+    const date = ts ? new Date(Number(ts)) : new Date();
+
+    if (Number.isNaN(date.getTime())) {
+        return "Today";
+    }
+
+    const today = new Date();
+    const startToday = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate()
+    ).getTime();
+    const startDay = new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+    ).getTime();
+    const daysAgo = Math.round((startToday - startDay) / 86400000);
+
+    if (daysAgo <= 0) {
+        return "Today";
+    }
+
+    if (daysAgo === 1) {
+        return "Yesterday";
+    }
+
+    if (daysAgo < 7) {
+        return date.toLocaleDateString([], { weekday: "long" });
+    }
+
+    return date.toLocaleDateString(
+        [],
+        date.getFullYear() === today.getFullYear()
+            ? { day: "numeric", month: "short" }
+            : { day: "numeric", month: "short", year: "numeric" }
+    );
+
+}
+
+/**
+ * Adds a fresh day divider before a live message when the chat has rolled
+ * over midnight (or was left open from an earlier day).
+ */
+function ensureTodayDivider() {
+
+    if (!chatMessages) {
+        return;
+    }
+
+    const labels = chatMessages.querySelectorAll(".chat-date");
+    const lastLabel = labels.length
+        ? labels[labels.length - 1].textContent
+        : "";
+    const label = messageDayLabel(Date.now());
+
+    if (lastLabel === label) {
+        return;
+    }
+
+    const date = document.createElement("div");
+    date.classList.add("chat-date");
+    date.textContent = label;
+    chatMessages.appendChild(date);
+
+}
+
 /* =====================================================
    ADD MESSAGE TO HISTORY
    ===================================================== */
@@ -670,7 +748,10 @@ function addMessageToHistory(
             emotion,
 
         time:
-            getCurrentTime()
+            getCurrentTime(),
+
+        ts:
+            Date.now()
 
     });
 
@@ -1831,22 +1912,6 @@ function renderChatHistory() {
 
     clearSearchMarks();
 
-    /* DATE */
-
-    const date =
-        document.createElement("div");
-
-    date.classList.add(
-        "chat-date"
-    );
-
-    date.textContent =
-        "Today";
-
-    chatMessages.appendChild(
-        date
-    );
-
     /* HISTORY */
 
     const history =
@@ -1872,8 +1937,35 @@ function renderChatHistory() {
         saveChatHistory(currentStoryId, history);
     }
 
+    /* DATE DIVIDERS — a new one whenever the day changes. */
+
+    let lastDayKey = "";
+
+    if (history.length === 0) {
+
+        const date = document.createElement("div");
+        date.classList.add("chat-date");
+        date.textContent = "Today";
+        chatMessages.appendChild(date);
+
+    }
+
     history.forEach(
         messageData => {
+
+            const dayKey = messageDayKey(messageData.ts);
+
+            if (dayKey !== lastDayKey) {
+
+                const date = document.createElement("div");
+
+                date.classList.add("chat-date");
+                date.textContent = messageDayLabel(messageData.ts);
+
+                chatMessages.appendChild(date);
+                lastDayKey = dayKey;
+
+            }
 
             const message =
                 createMessageElement(
@@ -2284,6 +2376,9 @@ function openStory(storyId) {
 
                 time:
                     getCurrentTime(),
+
+                ts:
+                    Date.now(),
 
                 provisional:
                     true
@@ -2974,6 +3069,8 @@ console.log("Reply:", data.reply);
 
                 });
 
+            ensureTodayDivider();
+
             chatMessages.appendChild(
                 aiMessage
             );
@@ -3140,13 +3237,15 @@ const userDialogue = actionMatch
 
 const userId = newMessageId();
 
-const userMessage = createMessageElement({
+    const userMessage = createMessageElement({
     id: userId,
     type: "user",
     text: userDialogue,
     action: userAction,
     time: getCurrentTime()
 });
+
+    ensureTodayDivider();
 
     chatMessages.appendChild(
         userMessage
@@ -3411,6 +3510,9 @@ async function clearCurrentChat() {
 
                 time:
                     getCurrentTime(),
+
+                ts:
+                    Date.now(),
 
                 provisional:
                     true
