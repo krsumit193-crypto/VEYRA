@@ -549,6 +549,68 @@ async function hydrateChatFromServer(storyId) {
 }
 
 /* =====================================================
+   UNSENT DRAFTS
+   Drafts are kept per story so switching stories or
+   closing the tab does not throw away half-typed lines.
+   ===================================================== */
+
+function draftKey(storyId) {
+
+    return `veyra_draft_${storyId}`;
+
+}
+
+function getDraft(storyId) {
+
+    if (!storyId) {
+        return "";
+    }
+
+    try {
+        return localStorage.getItem(draftKey(storyId)) || "";
+    } catch (error) {
+        return "";
+    }
+
+}
+
+function saveDraft(storyId, text) {
+
+    if (!storyId) {
+        return;
+    }
+
+    try {
+
+        const value = String(text || "");
+
+        if (value.trim() === "") {
+            localStorage.removeItem(draftKey(storyId));
+        } else {
+            localStorage.setItem(draftKey(storyId), value);
+        }
+
+    } catch (error) {
+        /* Private mode or full storage: drafts are a convenience only. */
+    }
+
+}
+
+function clearDraft(storyId) {
+
+    if (!storyId) {
+        return;
+    }
+
+    try {
+        localStorage.removeItem(draftKey(storyId));
+    } catch (error) {
+        /* ignore */
+    }
+
+}
+
+/* =====================================================
    GET CURRENT TIME
    ===================================================== */
 
@@ -2255,6 +2317,13 @@ function openStory(storyId) {
 
     hydrateChatFromServer(storyId);
 
+    /* BRING BACK ANY UNSENT DRAFT FOR THIS STORY */
+
+    if (messageInput) {
+        messageInput.value = getDraft(storyId);
+        resizeComposer();
+    }
+
     /* OPEN CHAT */
 
     chatScreen.style.display =
@@ -3094,7 +3163,7 @@ const userMessage = createMessageElement({
 
     /* SAVE */
 
-   addMessageToHistory(
+    addMessageToHistory(
     "user",
     userDialogue,
     userAction,
@@ -3102,6 +3171,10 @@ const userMessage = createMessageElement({
     currentStoryId,
     userId
 );
+
+    /* The draft is now a sent message. */
+
+    clearDraft(currentStoryId);
 
     /* CLEAR INPUT */
 
@@ -3169,7 +3242,12 @@ if (messageInput) {
 
     messageInput.addEventListener(
         "input",
-        resizeComposer
+        () => {
+
+            resizeComposer();
+            saveDraft(currentStoryId, messageInput.value);
+
+        }
     );
 
     resizeComposer();
@@ -3357,6 +3435,16 @@ async function clearCurrentChat() {
     renderChatHistory();
 
     clearSuggestions();
+
+    /* Start fresh: drop any half-typed draft from the old chat. */
+
+    clearDraft(currentStoryId);
+
+    if (messageInput) {
+        messageInput.value = "";
+        resizeComposer();
+    }
+
     setChatPresence(false);
 
 }
@@ -3593,6 +3681,7 @@ if (emojiBtn && messageInput) {
                 messageInput.focus();
 
                 resizeComposer();
+                saveDraft(currentStoryId, messageInput.value);
 
             }
         );
@@ -5161,6 +5250,7 @@ function startVoiceInput() {
                     : cleaned;
 
                 resizeComposer();
+                saveDraft(currentStoryId, messageInput.value);
 
             }
 
