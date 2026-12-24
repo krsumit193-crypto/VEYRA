@@ -2178,8 +2178,7 @@ function openStory(storyId) {
 
     /* STATUS */
 
-    chatStatus.textContent =
-        story.status;
+    setChatPresence(false);
 
     /* PROFILE IMAGE */
 
@@ -2661,6 +2660,30 @@ document.addEventListener(
    TYPING INDICATOR
    ===================================================== */
 
+let presenceTyping = false;
+
+/**
+ * Shows "typing…" under her name while the reply is being written and
+ * revealed, then returns to the story's own status.
+ */
+function setChatPresence(typing) {
+
+    presenceTyping = Boolean(typing);
+
+    if (!chatStatus) {
+        return;
+    }
+
+    const story = storiesData[currentStoryId];
+
+    chatStatus.textContent = presenceTyping
+        ? "typing\u2026"
+        : ((story && story.status) || "Online");
+
+    chatStatus.classList.toggle("is-typing", presenceTyping);
+
+}
+
 function showTypingIndicator() {
 
     const typing =
@@ -2748,6 +2771,8 @@ if (sendBtn) {
     const typing =
         showTypingIndicator();
     const thinkStartedAt = Date.now();
+
+    setChatPresence(true);
 
     try {
 
@@ -2925,11 +2950,16 @@ console.log("Reply:", data.reply);
                 () => {
 
                     if (currentStoryId === storyId) {
+                        setChatPresence(false);
                         renderSuggestions(data.emotion || "");
                     }
 
                 }
             );
+
+        } else if (currentStoryId === storyId) {
+
+            setChatPresence(false);
 
         }
 
@@ -2948,6 +2978,8 @@ catch (error) {
     if (currentStoryId !== storyId) {
         return;
     }
+
+    setChatPresence(false);
 
     console.error("VEYRA AI Error:", error);
 
@@ -3325,6 +3357,7 @@ async function clearCurrentChat() {
     renderChatHistory();
 
     clearSuggestions();
+    setChatPresence(false);
 
 }
 
