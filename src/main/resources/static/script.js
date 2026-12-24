@@ -1599,16 +1599,7 @@ if (
 
            text.classList.add("message-text");
 
-        if (messageData.type === "ai") {
-
-            renderMessageText(text, messageData.text);
-
-        } else {
-
-            text.textContent =
-                messageData.text;
-
-        }
+        renderMessageText(text, messageData.text);
 
         message.appendChild(
             text

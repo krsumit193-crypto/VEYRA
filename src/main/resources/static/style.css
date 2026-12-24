@@ -1733,6 +1733,19 @@ select option {
     line-height: 1.5;
 }
 
+/* User bubbles carry dark text on gold, so inline asides need a deeper ink
+   instead of the light narration colour used on her dark bubbles. */
+.user-message .message-text {
+    display: block;
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+.user-message .message-text .inline-action {
+    color: rgba(26, 19, 16, 0.66);
+    opacity: 1;
+}
+
 /* =====================================================
    VEYRA — MOOD SYNC EXPERIENCE
    ===================================================== */
