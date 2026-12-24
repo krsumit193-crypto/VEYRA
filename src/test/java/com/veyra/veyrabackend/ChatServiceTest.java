@@ -456,6 +456,21 @@ class ChatServiceTest {
     }
 
     @Test
+    void voiceGuardBlocksAssistantAndTherapistLines() {
+        String block = ChatService.buildVoiceBlock();
+
+        assertTrue(block.contains("REAL-PERSON VOICE GUARD"));
+        assertTrue(block.contains("Main samajh sakti hoon"));
+        assertTrue(block.contains("Tumhari feelings valid hain"));
+        assertTrue(block.contains("As an AI"));
+        assertTrue(block.contains("bad -> better"));
+        assertTrue(block.contains("short and long sentences"));
+        assertTrue(block.contains("ROMANCE AND INTIMACY"));
+        assertTrue(block.contains("intimate chat is allowed"));
+        assertTrue(block.contains("suggestive rather than graphic"));
+    }
+
+    @Test
     void openingPhraseStripsQuotesAndLimitsLength() {
         assertEquals(
                 "Tumhe kya lagta hai",
