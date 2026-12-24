@@ -1706,53 +1706,69 @@ DEPTH RULES (ALWAYS):
         String t = text.toLowerCase(java.util.Locale.ROOT);
 
         if (containsAny(t, "gussa", "angry", "naraz", "bas karo", "chup raho",
-                "enough", "irritat", "annoyed", "shut up")) {
+                "enough", "irritat", "annoyed", "shut up", "chutiya", "gadha",
+                "gadhe", "bewakoof", "bakwas", "faltu", "hatt", "nikal",
+                "dimag kharab", "pagal ho", "kameena", "kamina", "harami",
+                "saala", "ugh", "stop it", "mat karo", "band karo")) {
             return "angry";
         }
 
-        if (containsAny(t, "aansu", "rona", "ro rahi", "hurt", "dard", "toot",
-                "dukh", "sad", "broken", "miss karti", "akela", "lonely", "tanha")) {
+        if (containsAny(t, "aansu", "rona", "ro rahi", "ro raha", "hurt", "dard",
+                "toot", "tukde", "dukh", "sad", "broken", "miss karti", "akela",
+                "lonely", "tanha", "bewafa", "dhokha", "chhod do", "aankh bhar",
+                "mujhe akela", "kyun kiya", "tumne kyun")) {
             return "hurt";
         }
 
-        if (containsAny(t, "jala", "jealous", "kisi aur", "who was she", "who was he",
-                "uske saath", "usse mili")) {
+        if (containsAny(t, "jala", "jal rahi", "jealous", "kisi aur",
+                "kiske saath", "kis ke saath", "us ladki", "us ladke",
+                "who was she", "who was he", "uske saath", "usse mili")) {
             return "jealous";
         }
 
         if (containsAny(t, "sharm", "blush", "gulabi", "nazar neeche", "shy",
-                "embarrass", "chehra laal", "aankhein neeche")) {
+                "embarrass", "chehra laal", "aankhein neeche", "sharma",
+                "flustered", "face red")) {
             return "shy";
         }
 
         if (containsAny(t, "pareshan", "worr", "nervous", "ghabra", "anxious",
-                "darr", "scared", "afraid")) {
+                "darr", "scared", "afraid", "kuch galat", "heart racing",
+                "dil zor se")) {
             return "nervous";
         }
 
-        if (containsAny(t, "muskura", "smirk", "tease", "chidha", "halki si hansi",
-                "playful", "mischiev", "hans deti", "hans deta")) {
+        if (containsAny(t, "muskura", "smirk", "tease", "chidha", "mazaak",
+                "mazak", "majak", "halki si hansi", "playful", "mischiev",
+                "hans deti", "hans deta", "hansi", "hasa", "shararati",
+                "wink", "haww", "achha ji")) {
             return "playful";
         }
 
         if (containsAny(t, "pyaar", "warm", "tender", "dheere se", "affection",
-                "softly", "gale laga", "haath pakad")) {
+                "softly", "gale laga", "haath pakad", "meri jaan", "jaanu",
+                "babu", "shona", "cutie", "pyaari", "kiss", "cuddle", "hug",
+                "maatha")) {
             return "affectionate";
         }
 
-        if (containsAny(t, "khushi", "excited", "chamak", "can't wait", "josh")) {
+        if (containsAny(t, "khushi", "excited", "chamak", "can't wait", "josh",
+                "yay", "ud rahi", "eager")) {
             return "excited";
         }
 
-        if (containsAny(t, "hairan", "shock", "surprise", "kya?", "really?")) {
+        if (containsAny(t, "hairan", "shock", "surprise", "kya?", "really?",
+                "sach me?", "no way", "kya baat")) {
             return "surprised";
         }
 
-        if (containsAny(t, "soch", "curious", "wondering", "sawaal", "kyun")) {
+        if (containsAny(t, "soch", "curious", "wondering", "sawaal", "kyun",
+                "kaise", "kaun", "kahan", "batao na")) {
             return "curious";
         }
 
-        if (containsAny(t, "shaant", "calm", "sukoon", "relax", "thik hoon")) {
+        if (containsAny(t, "shaant", "calm", "sukoon", "relax", "thik hoon",
+                "theek hoon", "dheere")) {
             return "calm";
         }
 
@@ -1820,17 +1836,43 @@ DEPTH RULES (ALWAYS):
         }
 
         return switch (firstWord) {
-            case "joyful", "joy" -> "happy";
-            case "sadness" -> "sad";
-            case "anger", "mad" -> "angry";
-            case "anxious", "anxiety" -> "nervous";
-            case "embarrassment" -> "embarrassed";
-            case "affection" -> "affectionate";
-            case "irritated" -> "annoyed";
-            case "thoughtful" -> "curious";
-            default -> firstWord;
+            case "joyful", "joy", "cheerful", "happy" -> "happy";
+            case "sadness", "gloomy", "melancholy", "down", "depressed", "blue", "sad" -> "sad";
+            case "anger", "mad", "furious", "rage", "enraged", "livid", "angry" -> "angry";
+            case "frustrated", "frustration", "irritated", "annoyed" -> "annoyed";
+            case "anxious", "anxiety", "scared", "terrified", "fearful", "tense",
+                    "panicked", "panic", "nervous" -> "nervous";
+            case "worry", "uneasy", "worried" -> "worried";
+            case "embarrassment", "ashamed", "shame", "flustered", "blushing",
+                    "embarrassed" -> "embarrassed";
+            case "affection", "loving", "fond", "tender", "adoring", "smitten",
+                    "romantic", "sultry", "affectionate" -> "affectionate";
+            case "lively", "amused", "mischievous", "silly", "giddy", "flirty",
+                    "cheeky", "seductive", "teasing", "playful" -> "playful";
+            case "thrilled", "eager", "enthusiastic", "excited" -> "excited";
+            case "shocked", "amazed", "astonished", "stunned", "surprised" -> "surprised";
+            case "thoughtful", "interested", "intrigued", "suspicious", "puzzled",
+                    "confused", "wondering", "curious" -> "curious";
+            case "relaxed", "peaceful", "content", "serene", "composed", "calm" -> "calm";
+            case "confident", "smug", "triumphant", "proud" -> "proud";
+            case "grateful", "thankful", "touched", "warm" -> "warm";
+            case "envious", "possessive", "jealous" -> "jealous";
+            case "alone", "lonely" -> "lonely";
+            case "regretful", "remorseful", "guilty" -> "guilty";
+            case "optimistic", "hopeful" -> "hopeful";
+            case "heartbroken", "heartbreak", "devastated", "crushed", "hurt" -> "hurt";
+            case "shy" -> "shy";
+            default -> ALLOWED_EMOTIONS.contains(firstWord) ? firstWord : "";
         };
     }
+
+    /** Emotions the prompt and the mood UI both understand. */
+    static final java.util.Set<String> ALLOWED_EMOTIONS = java.util.Set.of(
+            "happy", "playful", "teasing", "warm", "affectionate", "shy",
+            "embarrassed", "nervous", "worried", "sad", "hurt", "lonely",
+            "guilty", "angry", "annoyed", "jealous", "hopeful", "excited",
+            "surprised", "calm", "proud", "curious"
+    );
 
     /**
      * Some models return the answer as a JSON array instead of an object:

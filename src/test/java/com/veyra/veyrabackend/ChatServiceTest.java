@@ -285,6 +285,31 @@ class ChatServiceTest {
         assertEquals("curious", ChatService.inferEmotion("Tumhe farak kyun pad raha hai?"));
         assertEquals("warm", ChatService.inferEmotion("Woh chupchap paas baith jaati hai."));
         assertEquals("", ChatService.inferEmotion("   "));
+        assertEquals("angry", ChatService.inferEmotion("Chutiya kahin ka, dimag kharab kar diya."));
+        assertEquals("hurt", ChatService.inferEmotion("Tumne dhokha diya, dil toot gaya."));
+        assertEquals("affectionate", ChatService.inferEmotion("Meri jaan, idhar aa kiss karo."));
+    }
+
+    @Test
+    void mapsModelEmotionSynonymsToAllowedMoods() {
+        assertEquals("angry", ChatService.normalizeEmotion("furious"));
+        assertEquals("annoyed", ChatService.normalizeEmotion("FRUSTRATED"));
+        assertEquals("hurt", ChatService.normalizeEmotion("heartbroken"));
+        assertEquals("nervous", ChatService.normalizeEmotion("terrified"));
+        assertEquals("embarrassed", ChatService.normalizeEmotion("flustered"));
+        assertEquals("affectionate", ChatService.normalizeEmotion("smitten"));
+        assertEquals("playful", ChatService.normalizeEmotion("mischievous"));
+        assertEquals("playful", ChatService.normalizeEmotion("flirty"));
+        assertEquals("excited", ChatService.normalizeEmotion("thrilled"));
+        assertEquals("surprised", ChatService.normalizeEmotion("stunned"));
+        assertEquals("curious", ChatService.normalizeEmotion("intrigued"));
+        assertEquals("calm", ChatService.normalizeEmotion("serene"));
+        assertEquals("proud", ChatService.normalizeEmotion("smug"));
+        assertEquals("warm", ChatService.normalizeEmotion("grateful"));
+        assertEquals("jealous", ChatService.normalizeEmotion("envious"));
+        assertEquals("guilty", ChatService.normalizeEmotion("remorseful"));
+        assertEquals("worried", ChatService.normalizeEmotion("uneasy"));
+        assertEquals("", ChatService.normalizeEmotion("sassy"));
     }
 
     @Test
