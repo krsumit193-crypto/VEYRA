@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClient;
 
 import com.sun.net.httpserver.HttpServer;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class ChatServiceTest {
@@ -534,6 +535,164 @@ class ChatServiceTest {
                 "Meera achanak se ruk",
                 ChatService.openingPhrase("Meera achanak se ruk jaati hai. Uski nazrein neeche ho jaati hain.")
         );
+    }
+
+    @Test
+    void movesBracketedStageDirectionsOutOfSpokenReply() {
+        ChatResponse response = service.parseAIResponse(
+                "{\"action\":\"\",\"reply\":\"Haan, suno. [Wo cup rakh deti hai aur tumhari taraf dekhti hai.] Main yahin hoon. [Halki si hansi.] Tum batao ab.\"}"
+        );
+
+        assertEquals("Haan, suno. Main yahin hoon. Tum batao ab.", response.getReply());
+        assertTrue(response.getAction().contains("Wo cup rakh deti hai"));
+        assertTrue(response.getAction().contains("Halki si hansi."));
+        assertFalse(response.getReply().contains("["));
+        assertFalse(response.getAction().contains("["));
+    }
+
+    @Test
+    void appendsStageDirectionsWithoutDuplicatingExistingAction() {
+        String[] result = ChatService.separateInlineActions(
+                "Riya cup rakhti hai.",
+                "[Riya cup rakhti hai.] Haan? [Wo sar uthati hai.] Kya hua?"
+        );
+
+        assertEquals("Riya cup rakhti hai. Wo sar uthati hai.", result[0]);
+        assertEquals("Haan? Kya hua?", result[1]);
+    }
+
+    @Test
+    void stripsActionAndReplyLabelsFromInlineStageDirections() {
+        String[] result = ChatService.separateInlineActions(
+                "",
+                "[Character action: She smiles softly.] Haan, chalo. [Action: She turns away.]"
+        );
+
+        assertEquals("She smiles softly. She turns away.", result[0]);
+        assertEquals("Haan, chalo.", result[1]);
+    }
+
+    @Test
+    void keepsReplyWhenItIsOnlyAStageDirection() {
+        String[] result = ChatService.separateInlineActions("", "[She looks away]");
+
+        assertEquals("", result[0]);
+        assertEquals("[She looks away]", result[1]);
+    }
+
+    @Test
+    void leavesCleanRepliesAlone() {
+        String[] result = ChatService.separateInlineActions("She smiles.", "Haan, batao na.");
+
+        assertEquals("She smiles.", result[0]);
+        assertEquals("Haan, batao na.", result[1]);
+    }
+
+    @Test
+    void historyFormatDoesNotTeachBracketStageDirections() {
+        String assistant = ChatService.buildHistoryContent(
+                "assistant",
+                "Riya cup rakhti hai.",
+                "Haan. [Wo muskuraati hai.] Chalo."
+        );
+        assertTrue(assistant.contains("Narration (not spoken): Riya cup rakhti hai. Wo muskuraati hai."));
+        assertTrue(assistant.contains("Dialogue: Haan. Chalo."));
+        assertFalse(assistant.contains("["));
+        assertFalse(assistant.contains("]"));
+
+        String user = ChatService.buildHistoryContent(
+                "user",
+                "winks",
+                "kya kar rahi ho?"
+        );
+        assertEquals("User action: winks\nMessage: kya kar rahi ho?", user);
+        assertEquals("bas aise hi", ChatService.buildHistoryContent("user", "", "bas aise hi"));
+        assertEquals("Haan.", ChatService.buildHistoryContent("assistant", "", "Haan."));
+    }
+
+    @Test
+    void generateReplyMovesInlineStageDirectionsAndSendsCleanHistory() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> requestBody =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+
+        server.createContext("/chat/completions", exchange -> {
+            requestBody.set(new String(
+                    exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8
+            ));
+            String json = "{\"choices\":[{\"message\":{\"content\":"
+                    + "\"{\\\"action\\\":\\\"\\\",\\\"reply\\\":\\\"Haan, suno. [Wo cup rakh deti hai.] Main yahin hoon.\\\",\\\"emotion\\\":\\\"warm\\\"}\""
+                    + "},\"finish_reason\":\"stop\"}]}";
+            byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, payload.length);
+            exchange.getResponseBody().write(payload);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            ChatService local = new ChatService(
+                    RestClient.builder(),
+                    JsonMapper.builder().build(),
+                    catalog,
+                    "http://127.0.0.1:" + server.getAddress().getPort()
+            );
+            org.springframework.test.util.ReflectionTestUtils.setField(local, "apiKey", "test-key");
+            org.springframework.test.util.ReflectionTestUtils.setField(local, "model", "test/model");
+
+            ChatMessage oldReply = chatMessage("ai", "Haan. [Wo muskuraati hai.] Chalo.");
+            oldReply.setAction("Riya cup rakhti hai.");
+
+            ChatRequest request = new ChatRequest();
+            request.setStoryId("story3");
+            request.setMessage("kya kar rahi ho?");
+            request.setLength("normal");
+            request.setHistory(List.of(oldReply));
+
+            ChatResponse response = local.generateReply(request);
+
+            assertEquals("Haan, suno. Main yahin hoon.", response.getReply());
+            assertEquals("Wo cup rakh deti hai.", response.getAction());
+            assertEquals("warm", response.getEmotion());
+
+            String sent = requestBody.get();
+            assertNotNull(sent);
+            JsonNode messages = JsonMapper.builder().build()
+                    .readTree(sent)
+                    .path("messages");
+            boolean foundHistory = false;
+            for (JsonNode message : messages) {
+                if ("assistant".equals(message.path("role").asString(""))) {
+                    assertEquals(
+                            "Narration (not spoken): Riya cup rakhti hai. Wo muskuraati hai.\nDialogue: Haan. Chalo.",
+                            message.path("content").asString("")
+                    );
+                    foundHistory = true;
+                }
+            }
+            assertTrue(foundHistory);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void humanizeStripsLeakedFieldLabels() {
+        assertEquals("Haan, chalo.", ChatService.humanizeText("Reply: Haan, chalo."));
+        assertEquals("She smiles.", ChatService.humanizeText("Action: She smiles."));
+        assertEquals("Haan.", ChatService.humanizeText("Dialogue: Haan."));
+    }
+
+    @Test
+    void voiceGuardForbidsStageDirectionsInReplyAndOverusedClichés() {
+        String block = ChatService.buildVoiceBlock();
+
+        assertTrue(block.contains("NATURALNESS RULES"));
+        assertTrue(block.contains("Never write"));
+        assertTrue(block.contains("[square-bracket"));
+        assertTrue(block.contains("romance-novel clichés"));
+        assertTrue(block.contains("tum") && block.contains("teri"));
     }
 
     private static ChatMessage chatMessage(String type, String text) {

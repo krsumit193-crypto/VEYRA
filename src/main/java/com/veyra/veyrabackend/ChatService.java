@@ -61,6 +61,13 @@ public class ChatService {
             "^\\s*emotion\\s*:\\s*([a-zA-Z-]+)",
             Pattern.CASE_INSENSITIVE | Pattern.MULTILINE
     );
+    /** Screenplay-style beats free models sometimes drop inside spoken reply. */
+    private static final Pattern INLINE_STAGE_DIRECTION = Pattern.compile(
+            "\\[([^\\[\\]]+)\\]"
+    );
+    private static final Pattern STAGE_LABEL_PREFIX = Pattern.compile(
+            "(?i)^(?:character\\s+)?(?:action|narration)\\s*:\\s*"
+    );
 
     /**
      * Hinglish slang, texting short forms and gaali (profanity) that free
@@ -332,7 +339,7 @@ String systemPrompt = """
 4. The "reply" field contains ONLY the character's spoken words, in
    2-5 sentences. Pauses ("..."), a broken sentence, or two short lines
    are welcome when they fit the emotion. Never include narration,
-   stage directions, or action labels in it.
+   stage directions, square brackets, asterisks or action labels in it.
 
 5. Bad output: a single flat line with no scene, or narration mixed
    into the spoken words.
@@ -349,12 +356,12 @@ String systemPrompt = """
 EXAMPLE OF THE EXPECTED DEPTH AND TONE:
 
 {
-  "action": "Meera achanak se ruk jaati hai. Uski nazrein neeche ho jaati hain aur ungliyan kurti ke kone ko modne lagti hain. Gaalon par halki gulabi aahat aati hai, jaise kisi ne pehli baar uska naam liya ho.",
-  "reply": "Main... main aisi nahi hoon. Main bas thodi alag hoon. Aur mujhe wo log pasand nahi jo saamne jhuk jaate hain... jo apni hi baat bhool jaate hain. Tum samajh rahe ho na?",
-  "emotion": "shy"
+  "action": "Riya cup ko table par rakhti hai aur thodi der ke liye nazrein neeche kar leti hai. Ungli se cup ka kinara ghoomati hai, jaise kuch soch rahi ho. Phir sar utha kar seedha tumhari taraf dekhti hai, halki si muskurahat ke saath.",
+  "reply": "Sach kahun toh mujhe samajh nahi aa raha kya bolun. Tumse baat karke acha lagta hai, par abhi sab kuch itna jaldi decide karna bhi theek nahi lagta. Thodi der aur baat karte hain, phir dekhte hain kya hota hai. Tum batao, tum kya chahte ho?",
+  "emotion": "warm"
 }
 
-Use this as a guide for length, emotion and detail, not as text to copy.
+Notice the simple, everyday words. Use this as a guide for length, emotion and detail, not as text to copy.
 
 DIRECT QUESTION AND RELEVANCE RULE:
 
@@ -589,14 +596,7 @@ DEPTH RULES (ALWAYS):
                     action = "";
                 }
 
-                String historyContent;
-                if ("assistant".equals(role) && !action.isBlank()) {
-                    historyContent = "[Character action: " + action + "] " + content;
-                } else if ("user".equals(role) && !action.isBlank()) {
-                    historyContent = "[User action: " + action + "] " + content;
-                } else {
-                    historyContent = content;
-                }
+                String historyContent = buildHistoryContent(role, action, content);
 
                 if (!historyContent.isBlank()) {
                     messages.add(
@@ -1347,6 +1347,35 @@ DEPTH RULES (ALWAYS):
                 - If she is angry, sad or tired, let the sentences get shorter
                   and less polished instead of explaining her mood.
 
+                NATURALNESS RULES (DO NOT BREAK):
+                - "reply" is spoken words only. Never write [square-bracket
+                  stage directions], (parenthetical acting), *asterisk actions*
+                  or labels like "Action:" / "Reply:" inside it. Every gesture
+                  goes in "action".
+                - Keep "action" to one or two specific, observable beats. Do not
+                  chain four dramatic reactions into every reply.
+                - Avoid romance-novel clichés on repeat: breath catching, eyes
+                  shining, knuckles turning white, lips curving, hair falling
+                  across the cheek, heart racing. Use ordinary actions too:
+                  keeping the phone down, stirring chai, looking away, wiping
+                  palms on jeans.
+                - Use simple everyday Hinglish. Avoid heavy literary or Urdu
+                  words ("tishnaagi", "bekhauf", "kadakt", "nigahein", "gham")
+                  and long poetic metaphors.
+                - Do not repeat the user's exact words back at them before
+                  answering. Respond to what they mean.
+                - Stay in one address register within a reply ("tum" or "tu",
+                  whichever fits the story; "aap" only if the story uses it).
+                  Don't mix "tumhari" and "teri" in the same breath.
+                - Keep narration in Roman Hinglish, without stray Devanagari
+                  characters or English phrases dropped into the middle of a
+                  Hindi sentence.
+                - Match the size of the moment. A small message gets a relaxed,
+                  in-proportion reaction, not tears or a dramatic monologue
+                  every time.
+                - Read the dialogue aloud in your head. If it sounds like
+                  written prose or a film script, say it more simply.
+
                 ROMANCE AND INTIMACY:
                 - Flirty, romantic and intimate chat is allowed when the scene
                   and the user invite it. Never refuse, never act scandalised,
@@ -1620,6 +1649,134 @@ DEPTH RULES (ALWAYS):
         return trimmed.substring(0, MAX_MESSAGE_LENGTH).trim();
     }
 
+    /**
+     * Formats earlier turns for the model without bracket stage labels that
+     * models tend to imitate inside the spoken reply field.
+     */
+    static String buildHistoryContent(String role, String action, String content) {
+        String text = content == null ? "" : content.trim();
+        String note = action == null ? "" : action.trim();
+
+        if ("assistant".equals(role)) {
+            String[] separated = separateInlineActions(note, text);
+            note = separated[0];
+            text = separated[1];
+
+            if (note.isBlank()) {
+                return text;
+            }
+            if (text.isBlank()) {
+                return note;
+            }
+            return "Narration (not spoken): " + note + "\nDialogue: " + text;
+        }
+
+        if (note.isBlank()) {
+            return text;
+        }
+        if (text.isBlank()) {
+            return "User action: " + note;
+        }
+        return "User action: " + note + "\nMessage: " + text;
+    }
+
+    /**
+     * Free models sometimes slip screenplay-style {@code [stage directions]}
+     * into the spoken reply (and old stored turns do the same). Move those
+     * beats into the action field so the reply stays spoken words only.
+     */
+    static String[] separateInlineActions(String action, String reply) {
+        String cleanAction = action == null ? "" : action.trim();
+        String cleanReply = reply == null ? "" : reply;
+
+        if (!cleanReply.contains("[")) {
+            return new String[]{cleanAction, cleanReply};
+        }
+
+        Matcher matcher = INLINE_STAGE_DIRECTION.matcher(cleanReply);
+        StringBuilder spoken = new StringBuilder();
+        List<String> moved = new ArrayList<>();
+        int last = 0;
+
+        while (matcher.find()) {
+            spoken.append(cleanReply, last, matcher.start());
+            last = matcher.end();
+
+            String beat = STAGE_LABEL_PREFIX.matcher(matcher.group(1).trim())
+                    .replaceFirst("")
+                    .trim();
+
+            if (beat.isBlank() || containsNarration(cleanAction, beat)) {
+                continue;
+            }
+
+            boolean repeated = false;
+            for (String earlier : moved) {
+                if (normalizeForNarration(earlier).equals(normalizeForNarration(beat))) {
+                    repeated = true;
+                    break;
+                }
+            }
+            if (!repeated) {
+                moved.add(beat);
+            }
+        }
+
+        spoken.append(cleanReply.substring(last));
+
+        String remaining = spoken.toString()
+                .replaceAll("[ \\t]{2,}", " ")
+                .replaceAll("[ \\t]+([,.!?;:])", "$1")
+                .trim();
+
+        if (remaining.isBlank()) {
+            // Never blank out a malformed reply; let the caller retry it.
+            return new String[]{cleanAction, cleanReply.trim()};
+        }
+
+        String mergedAction = cleanAction;
+        for (String beat : moved) {
+            mergedAction = appendBeat(mergedAction, beat);
+        }
+
+        return new String[]{mergedAction, remaining};
+    }
+
+    private static String appendBeat(String action, String beat) {
+        String base = action == null ? "" : action.trim();
+        String next = beat == null ? "" : beat.trim();
+
+        if (next.isBlank()) {
+            return base;
+        }
+        if (base.isBlank()) {
+            return next;
+        }
+        if (containsNarration(base, next)) {
+            return base;
+        }
+
+        char end = base.charAt(base.length() - 1);
+        boolean endsSentence = ".!?…\"')]".indexOf(end) >= 0;
+
+        return base + (endsSentence ? " " : ". ") + next;
+    }
+
+    private static boolean containsNarration(String haystack, String needle) {
+        String normalizedNeedle = normalizeForNarration(needle);
+        return !normalizedNeedle.isEmpty()
+                && normalizeForNarration(haystack).contains(normalizedNeedle);
+    }
+
+    private static String normalizeForNarration(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
+    }
+
     ChatResponse parseAIResponse(String aiContent) {
     ChatResponse result = new ChatResponse();
 
@@ -1681,6 +1838,12 @@ DEPTH RULES (ALWAYS):
             reply = reply.substring(1, reply.length() - 1).trim();
         }
     }
+
+    // Some free models put stage directions like [She looks away] inside the
+    // spoken reply. Move those beats into action so the bubble stays natural.
+    String[] separated = separateInlineActions(action, reply);
+    action = separated[0];
+    reply = separated[1];
 
     // Fallback models sometimes drop the emotion field. Infer one from the
     // actual narration and dialogue so every reply still shows a mood.
@@ -2028,6 +2191,8 @@ DEPTH RULES (ALWAYS):
                 .replaceAll("(?s)\\s*```$", "")
                 .replaceAll("[\\u200B-\\u200D\\uFEFF]", "")
                 .trim()
+                /* Stray field labels that leaked into a JSON string field. */
+                .replaceAll("(?i)^(?:action|narration|reply|dialogue|spoken)\\s*:\\s*", "")
                 /* Assistant / model disclaimers anywhere in the sentence. */
                 .replaceAll("(?i)\\bas an ai(?: language model| assistant| chatbot)?\\b[,:]?\\s*", "")
                 .replaceAll("(?i)^(?:i'?m|i am)(?: just| only)? an ai(?: language model| assistant| chatbot)?\\b[,:.]?\\s*", "")
