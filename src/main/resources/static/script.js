@@ -583,6 +583,73 @@ function getDraft(storyId) {
 
 }
 
+function hasSavedDraft(storyId) {
+
+    if (!storyId) {
+        return false;
+    }
+
+    try {
+        return Boolean(
+            (localStorage.getItem(draftKey(storyId)) || "").trim()
+        );
+    } catch (error) {
+        /* Private mode: no drafts can be read. */
+        return false;
+    }
+
+}
+
+function refreshStoryDraftUI(storyId) {
+
+    if (!storyId) {
+        return;
+    }
+
+    const hasDraft = hasSavedDraft(storyId);
+
+    document
+        .querySelectorAll(".story-card[data-story-id]")
+        .forEach(card => {
+
+            if (card.dataset.storyId !== storyId) {
+                return;
+            }
+
+            card.classList.toggle("has-draft", hasDraft);
+
+            const badge = card.querySelector(".story-draft-badge");
+
+            if (badge) {
+                badge.hidden = !hasDraft;
+            }
+
+        });
+
+    document
+        .querySelectorAll(".home-pick[data-story-id]")
+        .forEach(pick => {
+
+            if (pick.dataset.storyId !== storyId) {
+                return;
+            }
+
+            const tag = pick.querySelector(".home-pick-tag");
+
+            if (!tag) {
+                return;
+            }
+
+            const base = tag.dataset.baseTag || "";
+
+            tag.textContent = hasDraft
+                ? (base ? `${base} · Draft` : "Draft")
+                : base;
+
+        });
+
+}
+
 function saveDraft(storyId, text) {
 
     if (!storyId) {
@@ -603,6 +670,8 @@ function saveDraft(storyId, text) {
         /* Private mode or full storage: drafts are a convenience only. */
     }
 
+    refreshStoryDraftUI(storyId);
+
 }
 
 function clearDraft(storyId) {
@@ -616,6 +685,8 @@ function clearDraft(storyId) {
     } catch (error) {
         /* ignore */
     }
+
+    refreshStoryDraftUI(storyId);
 
 }
 
@@ -2285,6 +2356,20 @@ function createStoryCard(story) {
         title.appendChild(badge);
 
     }
+
+    const draftBadge =
+        document.createElement("span");
+
+    draftBadge.className = "story-draft-badge";
+    draftBadge.textContent = "DRAFT";
+    draftBadge.title = "You have an unsent draft in this story";
+    draftBadge.hidden = !hasSavedDraft(story.id);
+
+    if (!draftBadge.hidden) {
+        card.classList.add("has-draft");
+    }
+
+    title.appendChild(draftBadge);
 
     info.appendChild(title);
 
@@ -6224,6 +6309,7 @@ function renderHomePickRow(container, stories, mode) {
 
         button.type = "button";
         button.className = "home-pick reveal-item";
+        button.dataset.storyId = story.id;
         button.style.setProperty("--i", index);
 
         const image = document.createElement("img");
@@ -6249,7 +6335,8 @@ function renderHomePickRow(container, stories, mode) {
         const tag = document.createElement("span");
 
         tag.className = "home-pick-tag";
-        tag.textContent = mode === "continue"
+
+        const baseTag = mode === "continue"
             ? storyMetaText(story.id) || "Continue"
             : [
                 (story.genres || [])[0] || story.section,
@@ -6257,6 +6344,11 @@ function renderHomePickRow(container, stories, mode) {
             ]
                 .filter(Boolean)
                 .join(" · ");
+
+        tag.dataset.baseTag = baseTag;
+        tag.textContent = hasSavedDraft(story.id)
+            ? (baseTag ? `${baseTag} · Draft` : "Draft")
+            : baseTag;
 
         text.appendChild(title);
         text.appendChild(hook);
