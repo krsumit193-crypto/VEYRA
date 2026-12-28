@@ -220,6 +220,10 @@ let pendingHistory = [];
 let chatOriginHash = "#home";
 let chatOpenedFromPage = false;
 
+/* Which element gets focus back when a dialog closes. */
+let profileReturnFocus = null;
+let recapReturnFocus = null;
+
 /* =====================================================
    STORY DATA
    ===================================================== */
@@ -2764,6 +2768,91 @@ function fillProfileDetails(profile) {
 
 }
 
+const FOCUSABLE_SELECTOR = [
+    "a[href]",
+    "button:not([disabled])",
+    "input:not([disabled])",
+    "select:not([disabled])",
+    "textarea:not([disabled])",
+    "[tabindex]:not([tabindex='-1'])"
+].join(",");
+
+function isVisibleFocusTarget(element) {
+    return Boolean(
+        element &&
+        document.contains(element) &&
+        typeof element.focus === "function" &&
+        element.getClientRects().length > 0
+    );
+}
+
+function getFocusableElements(container) {
+
+    if (!container) {
+        return [];
+    }
+
+    return [...container.querySelectorAll(FOCUSABLE_SELECTOR)]
+        .filter(isVisibleFocusTarget);
+
+}
+
+function rememberFocus(fallback) {
+
+    const active = document.activeElement;
+
+    if (
+        active &&
+        active !== document.body &&
+        isVisibleFocusTarget(active)
+    ) {
+        return active;
+    }
+
+    return fallback || null;
+
+}
+
+function restoreFocus(target) {
+
+    if (isVisibleFocusTarget(target)) {
+        target.focus({ preventScroll: true });
+    }
+
+}
+
+function trapFocus(container, event) {
+
+    const focusables = getFocusableElements(container);
+
+    if (!focusables.length) {
+        event.preventDefault();
+        return;
+    }
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    const outside = !container.contains(active);
+
+    if (event.shiftKey) {
+
+        if (active === first || outside) {
+            event.preventDefault();
+            last.focus();
+        }
+
+        return;
+
+    }
+
+    if (active === last || outside) {
+        event.preventDefault();
+        first.focus();
+    }
+
+}
+
 async function openProfile() {
 
     const story = storiesData[currentStoryId];
@@ -2773,6 +2862,7 @@ async function openProfile() {
     }
 
     profileStoryId = currentStoryId;
+    profileReturnFocus = rememberFocus(chatProfileTrigger);
 
     fillProfileBasics(story);
 
@@ -2828,10 +2918,18 @@ function closeProfile() {
         return;
     }
 
+    const wasOpen = !profileSheet.hidden;
+    const returnTarget = profileReturnFocus || chatProfileTrigger;
+
     profileSheet.hidden = true;
     document.body.classList.remove("profile-open");
 
     profileStoryId = null;
+    profileReturnFocus = null;
+
+    if (wasOpen) {
+        restoreFocus(returnTarget);
+    }
 
 }
 
@@ -2896,12 +2994,31 @@ document.addEventListener(
     "keydown",
     event => {
 
-        if (
-            event.key === "Escape" &&
-            profileSheet &&
-            !profileSheet.hidden
-        ) {
-            closeProfile();
+        if (profileSheet && !profileSheet.hidden) {
+
+            if (event.key === "Escape") {
+                event.preventDefault();
+                closeProfile();
+            } else if (event.key === "Tab") {
+                trapFocus(
+                    profileSheet.querySelector(".profile-card"),
+                    event
+                );
+            }
+
+            return;
+
+        }
+
+        if (recapPanel && !recapPanel.hidden) {
+
+            if (event.key === "Escape") {
+                event.preventDefault();
+                setRecapOpen(false);
+            } else if (event.key === "Tab") {
+                trapFocus(recapPanel, event);
+            }
+
         }
 
     }
@@ -5466,9 +5583,15 @@ function setRecapOpen(open) {
         return;
     }
 
-    recapPanel.hidden = !open;
+    const wasOpen = !recapPanel.hidden;
 
     if (open) {
+
+        if (!wasOpen) {
+            recapReturnFocus = rememberFocus(moreBtn || chatProfileTrigger);
+        }
+
+        recapPanel.hidden = false;
 
         if (memoryPanel) {
             memoryPanel.hidden = true;
@@ -5476,7 +5599,21 @@ function setRecapOpen(open) {
 
         renderRecap();
 
+        if (recapClose) {
+            recapClose.focus({ preventScroll: true });
+        }
+
+        return;
+
     }
+
+    recapPanel.hidden = true;
+
+    if (wasOpen) {
+        restoreFocus(recapReturnFocus || moreBtn);
+    }
+
+    recapReturnFocus = null;
 
 }
 
