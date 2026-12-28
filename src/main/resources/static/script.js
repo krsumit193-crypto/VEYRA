@@ -5327,12 +5327,48 @@ function renderMemoryPanel() {
 
         row.className = "memory-item";
 
-        const text = document.createElement("p");
+        const text = document.createElement("button");
 
-        text.className = "memory-text";
-        text.textContent = item.action
-            ? `*${item.action}* ${item.text}`
-            : item.text;
+        text.type = "button";
+        text.className = "memory-text memory-jump";
+        text.title = "Jump to this message";
+
+        if (item.action) {
+            const action = document.createElement("span");
+            action.className = "memory-action";
+            action.textContent = item.action;
+            text.appendChild(action);
+            text.appendChild(document.createTextNode(" "));
+        }
+
+        text.appendChild(document.createTextNode(item.text || ""));
+
+        text.addEventListener("click", () => {
+
+            const target = chatMessages
+                ? [...chatMessages.querySelectorAll(".message")]
+                    .find(el => el.dataset.msgId === item.id)
+                : null;
+
+            if (!target) {
+                showToast("Yeh message ab chat me nahi hai");
+                return;
+            }
+
+            setMemoryOpen(false);
+            target.scrollIntoView({
+                block: "center",
+                behavior: prefersReducedMotion() ? "auto" : "smooth"
+            });
+            target.classList.remove("memory-flash");
+            void target.offsetWidth;
+            target.classList.add("memory-flash");
+
+            setTimeout(() => {
+                target.classList.remove("memory-flash");
+            }, 1400);
+
+        });
 
         const remove = document.createElement("button");
 
