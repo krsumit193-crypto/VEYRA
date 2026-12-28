@@ -1,7 +1,10 @@
 package com.veyra.veyrabackend;
 
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -321,7 +324,13 @@ public class ChatStore {
         }
     }
 
+    /**
+     * Writes to a sibling temp file and then swaps it into place, so a crash
+     * or a full disk mid-write cannot leave a half-written chats.json behind.
+     */
     private void writeChats() {
+
+        Path tempFile = null;
 
         try {
             Files.createDirectories(dataFile.getParent());
@@ -329,15 +338,47 @@ public class ChatStore {
             ChatStoreData data = new ChatStoreData();
             data.setChats(new LinkedHashMap<>(chats));
 
+            tempFile = Files.createTempFile(
+                    dataFile.getParent(),
+                    "chats-",
+                    ".tmp"
+            );
+
             jsonMapper
                     .writerWithDefaultPrettyPrinter()
-                    .writeValue(dataFile.toFile(), data);
+                    .writeValue(tempFile.toFile(), data);
+
+            try {
+                Files.move(
+                        tempFile,
+                        dataFile,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                );
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(
+                        tempFile,
+                        dataFile,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            }
+
+            tempFile = null;
 
         } catch (Exception e) {
             throw new IllegalStateException(
                     "Could not save chats to " + dataFile,
                     e
             );
+
+        } finally {
+            if (tempFile != null) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {
+                    /* Best effort cleanup; the old chats.json is intact. */
+                }
+            }
         }
     }
 

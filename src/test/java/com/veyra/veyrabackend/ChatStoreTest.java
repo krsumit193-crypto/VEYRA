@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -263,5 +265,30 @@ class ChatStoreTest {
         chatStore.save("story1", List.of());
 
         assertTrue(chatStore.list().isEmpty());
+    }
+
+    @Test
+    void writesAtomicallyWithoutLeavingTempFiles() throws Exception {
+
+        store().save("story1", List.of(message("m1", "hello")));
+        store().save("story2", List.of(message("m2", "good night")));
+
+        Path persisted = dataDir.resolve("chats.json");
+
+        assertTrue(Files.exists(persisted));
+
+        try (Stream<Path> files = Files.list(dataDir)) {
+            List<String> names = files
+                    .map(path -> path.getFileName().toString())
+                    .toList();
+
+            assertEquals(List.of("chats.json"), names);
+        }
+
+        /* The replaced file is complete and reloads cleanly. */
+        ChatStore reloaded = store();
+
+        assertEquals(2, reloaded.list().size());
+        assertEquals("good night", reloaded.get("story2").getMessages().get(0).getText());
     }
 }
