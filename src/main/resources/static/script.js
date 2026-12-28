@@ -4310,7 +4310,95 @@ document.addEventListener("click", () => closeReactionPops());
 let chatSearchHits = [];
 let chatSearchIndex = -1;
 
+function unwrapSearchMarks() {
+
+    if (!chatMessages) {
+        return;
+    }
+
+    chatMessages
+        .querySelectorAll("mark.search-mark")
+        .forEach(mark => {
+            const parent = mark.parentNode;
+
+            if (!parent) {
+                return;
+            }
+
+            parent.replaceChild(
+                document.createTextNode(mark.textContent || ""),
+                mark
+            );
+
+            /* Merge the split text nodes back into one clean node. */
+            parent.normalize();
+        });
+
+}
+
+function highlightSearchInElement(element, query) {
+
+    const walker = document.createTreeWalker(
+        element,
+        NodeFilter.SHOW_TEXT
+    );
+
+    const nodes = [];
+
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+
+        if (
+            node.nodeValue &&
+            node.nodeValue.toLowerCase().includes(query)
+        ) {
+            nodes.push(node);
+        }
+    }
+
+    let matches = 0;
+
+    nodes.forEach(node => {
+        const text = node.nodeValue;
+        const lower = text.toLowerCase();
+        const fragment = document.createDocumentFragment();
+
+        let cursor = 0;
+        let index = lower.indexOf(query);
+
+        while (index !== -1) {
+            if (index > cursor) {
+                fragment.appendChild(
+                    document.createTextNode(text.slice(cursor, index))
+                );
+            }
+
+            const mark = document.createElement("mark");
+            mark.className = "search-mark";
+            mark.textContent = text.slice(index, index + query.length);
+            fragment.appendChild(mark);
+
+            matches++;
+            cursor = index + query.length;
+            index = lower.indexOf(query, cursor);
+        }
+
+        if (cursor < text.length) {
+            fragment.appendChild(
+                document.createTextNode(text.slice(cursor))
+            );
+        }
+
+        node.parentNode.replaceChild(fragment, node);
+    });
+
+    return matches;
+
+}
+
 function clearSearchMarks() {
+
+    unwrapSearchMarks();
 
     if (chatMessages) {
         chatMessages
@@ -4367,13 +4455,33 @@ function runChatSearch() {
         return;
     }
 
+    const searchableSelector =
+        ".message-text, .ai-action, .user-action";
+
     chatSearchHits = [...chatMessages.querySelectorAll(".message")]
         .filter(el => !el.classList.contains("error-message"))
-        .filter(el =>
-            (el.textContent || "").toLowerCase().includes(query)
-        );
+        .filter(message => {
 
-    chatSearchHits.forEach(el => el.classList.add("search-hit"));
+            /*
+             * Search only what was said and narrated, not timestamps,
+             * emotion badges, reaction glyphs or toolbar labels.
+             */
+            let matches = 0;
+
+            message
+                .querySelectorAll(searchableSelector)
+                .forEach(element => {
+                    matches += highlightSearchInElement(element, query);
+                });
+
+            if (matches > 0) {
+                message.classList.add("search-hit");
+                return true;
+            }
+
+            return false;
+
+        });
 
     if (!chatSearchHits.length) {
         return;

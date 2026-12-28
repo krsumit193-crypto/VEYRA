@@ -2333,6 +2333,30 @@ select option {
         0 0 26px rgba(229, 192, 141, 0.28);
 }
 
+.message mark.search-mark {
+    padding: 0 2px;
+    border-radius: 4px;
+    background: rgba(229, 192, 141, 0.28);
+    color: inherit;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+.message.search-hit-active mark.search-mark {
+    background: rgba(229, 192, 141, 0.62);
+    color: #1a1310;
+}
+
+.user-message mark.search-mark {
+    background: rgba(26, 19, 16, 0.2);
+    color: inherit;
+}
+
+.user-message.search-hit-active mark.search-mark {
+    background: rgba(26, 19, 16, 0.72);
+    color: #f8ecdf;
+}
+
 /* =====================================================
    VEYRA - FOLLOW-UP SUGGESTIONS
    ===================================================== */
