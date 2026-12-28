@@ -40,6 +40,7 @@ public class ChatStore {
     static final int MAX_TEXT_LENGTH = 4000;
     static final int MAX_MEMORIES = 20;
     static final int MAX_MEMORY_TEXT = 2000;
+    static final int MAX_SUMMARY_TEXT = 180;
 
     private static final java.util.regex.Pattern STORY_ID =
             java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,64}");
@@ -172,7 +173,7 @@ public class ChatStore {
                     stored.getStoryId(),
                     stored.getUpdatedAt(),
                     stored.getMessages().size(),
-                    last.getText(),
+                    preview(last.getText()),
                     last.getType(),
                     last.getTime()
             ));
@@ -210,6 +211,7 @@ public class ChatStore {
         int from = Math.max(0, messages.size() - MAX_MESSAGES);
 
         List<ChatMessage> cleaned = new ArrayList<>();
+        java.util.Set<String> seenIds = new java.util.HashSet<>();
 
         for (int i = from; i < messages.size(); i++) {
 
@@ -222,6 +224,16 @@ public class ChatStore {
             ChatMessage message = new ChatMessage();
 
             message.setId(trim(source.getId(), 80));
+
+            /*
+             * A retried sync or a merge on two tabs can replay the same
+             * message id. Keep the first copy so the conversation never
+             * shows the same line twice.
+             */
+
+            if (!message.getId().isBlank() && !seenIds.add(message.getId())) {
+                continue;
+            }
             message.setType(
                     "user".equals(source.getType()) ? "user" : "ai"
             );
@@ -284,6 +296,22 @@ public class ChatStore {
         }
 
         return cleaned;
+    }
+
+    /** Single-line preview for chat rails, so summaries stay lightweight. */
+    private String preview(String text) {
+
+        if (text == null) {
+            return "";
+        }
+
+        String compact = text.replaceAll("\\s+", " ").trim();
+
+        if (compact.length() <= MAX_SUMMARY_TEXT) {
+            return compact;
+        }
+
+        return compact.substring(0, MAX_SUMMARY_TEXT - 1).trim() + "\u2026";
     }
 
     private String trim(String value, int limit) {

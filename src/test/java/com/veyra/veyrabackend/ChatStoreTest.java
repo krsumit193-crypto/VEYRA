@@ -268,6 +268,38 @@ class ChatStoreTest {
     }
 
     @Test
+    void dropsDuplicateMessageIdsWhileKeepingOrder() {
+
+        ChatStore.StoredChat saved = store().save(
+                "story1",
+                List.of(
+                        message("m1", "pehla"),
+                        message("m2", "doosra"),
+                        message("m1", "replayed pehla")
+                )
+        );
+
+        assertEquals(2, saved.getMessages().size());
+        assertEquals("pehla", saved.getMessages().get(0).getText());
+        assertEquals("doosra", saved.getMessages().get(1).getText());
+    }
+
+    @Test
+    void capsChatSummaryPreviewToASingleShortLine() {
+
+        String longText = "  yaar   sun na\n\n" + "bahut lambi baat ".repeat(40);
+
+        store().save("story1", List.of(message("m1", longText)));
+
+        String preview = store().list().get(0).getLastText();
+
+        assertTrue(preview.length() <= ChatStore.MAX_SUMMARY_TEXT);
+        assertTrue(preview.endsWith("\u2026"));
+        assertFalse(preview.contains("\n"));
+        assertFalse(preview.contains("  "));
+    }
+
+    @Test
     void writesAtomicallyWithoutLeavingTempFiles() throws Exception {
 
         store().save("story1", List.of(message("m1", "hello")));
