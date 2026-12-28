@@ -215,6 +215,11 @@ let isWaitingForAI = false;
 let pendingMessage = "";
 let pendingHistory = [];
 
+/* Hash of the page the current chat was opened from, and whether that
+   navigation added a history entry we can safely step back to. */
+let chatOriginHash = "#home";
+let chatOpenedFromPage = false;
+
 /* =====================================================
    STORY DATA
    ===================================================== */
@@ -2099,6 +2104,8 @@ async function loadStories() {
 
         renderStorySections(stories, container);
 
+        window.VEYRA_STORIES_LOADED = true;
+
         applyRoute();
 
         loadServerChatIndex();
@@ -2340,13 +2347,25 @@ function createStoryCard(story) {
    OPEN STORY
    ===================================================== */
 
-function openStory(storyId) {
+function openStory(storyId, options = {}) {
 
     const story =
         storiesData[storyId];
 
     if (!story) {
         return;
+    }
+
+    const fromRoute = Boolean(options.fromRoute);
+
+    /*
+     * Remember where the reader came from before the URL switches to the
+     * chat hash, so Back can return to that exact page or section.
+     */
+    if (!fromRoute && currentRoute().page !== "chat") {
+        const origin = window.location.hash;
+        chatOriginHash = origin && origin !== "#" ? origin : "#home";
+        chatOpenedFromPage = true;
     }
 
     /* CURRENT STORY */
@@ -2472,6 +2491,16 @@ function openStory(storyId) {
 
     document.body.classList.add("chat-open");
 
+    /* LINK THE OPEN CHAT SO A RELOAD RESTORES IT */
+
+    if (!fromRoute) {
+        const chatHash = `#chat/${encodeURIComponent(storyId)}`;
+
+        if (window.location.hash !== chatHash) {
+            window.location.hash = chatHash;
+        }
+    }
+
     /* FOCUS */
 
     if (messageInput) {
@@ -2551,15 +2580,27 @@ if (backBtn) {
         "click",
         () => {
 
-            chatScreen.style.display =
-                "none";
-
-            document.body.classList.remove("chat-open");
-
             closeChatSearch();
             clearSuggestions();
             closeReactionPops();
             closeProfile();
+
+            if (currentRoute().page === "chat") {
+
+                if (chatOpenedFromPage) {
+                    window.history.back();
+                } else {
+                    window.location.hash =
+                        chatOriginHash || "#home";
+                }
+
+                return;
+            }
+
+            chatScreen.style.display =
+                "none";
+
+            document.body.classList.remove("chat-open");
 
         }
     );
@@ -3910,16 +3951,31 @@ const sectionTabs =
 
 function currentRoute() {
 
-    const hash =
-        decodeURIComponent(
-            window.location.hash.replace(/^#/, "")
-        );
+    let hash =
+        window.location.hash.replace(/^#/, "");
+
+    try {
+        hash = decodeURIComponent(hash);
+    } catch (error) {
+        /* Keep the raw hash if someone typed a malformed escape. */
+    }
 
     const parts =
         hash.split("/").filter(Boolean);
 
+    const page = parts[0] || "home";
+
+    if (page === "chat") {
+        return {
+            page: "chat",
+            storyId: parts[1] || "",
+            section: ""
+        };
+    }
+
     return {
-        page: parts[0] || "home",
+        page,
+        storyId: "",
         section: parts[1] || ""
     };
 
@@ -4060,6 +4116,44 @@ function applyRoute() {
 
     const route =
         currentRoute();
+
+    if (route.page === "chat") {
+
+        const storyId = route.storyId;
+
+        if (!storyId) {
+            window.location.replace("#stories");
+            return;
+        }
+
+        if (!storiesData[storyId]) {
+
+            /*
+             * On a cold load the catalog is still on its way; wait for
+             * loadStories() to call applyRoute() again. Once loaded, an
+             * unknown id falls back to the library instead of a blank chat.
+             */
+            if (!window.VEYRA_STORIES_LOADED) {
+                return;
+            }
+
+            window.location.replace("#stories");
+            return;
+        }
+
+        pageViews.forEach(view => view.classList.remove("active"));
+        navLinks.forEach(link => link.classList.remove("active"));
+
+        if (currentStoryId !== storyId) {
+            openStory(storyId, { fromRoute: true });
+        } else if (chatScreen) {
+            chatScreen.style.display = "block";
+            document.body.classList.add("chat-open");
+        }
+
+        return;
+    }
+
     const page =
         pageViews.some(view => view.dataset.page === route.page)
             ? route.page
