@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=31">
+    <link rel="stylesheet" href="style.css?v=32">
 
 </head>
 
@@ -235,6 +235,31 @@
                 placeholder="Search stories, hooks, moods..."
                 autocomplete="off"
             >
+
+            <div class="library-tools" aria-label="Local backup">
+                <button
+                    id="backupExportBtn"
+                    class="library-tool-btn"
+                    type="button"
+                    title="Download local chats, memories, drafts and saved stories as JSON"
+                >
+                    Export backup
+                </button>
+                <button
+                    id="backupImportBtn"
+                    class="library-tool-btn"
+                    type="button"
+                    title="Restore local data from a VEYRA backup file"
+                >
+                    Restore backup
+                </button>
+                <input
+                    id="backupImportInput"
+                    type="file"
+                    accept="application/json,.json"
+                    hidden
+                >
+            </div>
 
             <div class="section-tabs" id="sectionTabs"></div>
 
@@ -971,7 +996,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=35"></script>
+    <script src="script.js?v=37"></script>
 
 
 </body>

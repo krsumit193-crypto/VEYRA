@@ -254,6 +254,47 @@ select:focus-visible,
     color: var(--muted);
 }
 
+/* Local backup tools */
+
+.library-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    margin: 0 0 18px;
+}
+
+.library-tool-btn {
+    padding: 7px 13px;
+
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--muted);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.library-tool-btn:hover {
+    border-color: rgba(229, 192, 141, 0.45);
+    background: rgba(229, 192, 141, 0.08);
+    color: #ffffff;
+}
+
+.library-tool-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
 /* =====================================================
    HERO
    ===================================================== */

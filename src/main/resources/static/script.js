@@ -4561,6 +4561,627 @@ buildSectionTabs();
 applyRoute();
 
 /* =====================================================
+   LOCAL BACKUP — EXPORT / RESTORE
+   ===================================================== */
+
+const BACKUP_FORMAT = "veyra-backup";
+const BACKUP_VERSION = 1;
+const BACKUP_MAX_BYTES = 5 * 1024 * 1024;
+const BACKUP_STORY_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const backupExportBtn =
+    document.getElementById("backupExportBtn");
+
+const backupImportBtn =
+    document.getElementById("backupImportBtn");
+
+const backupImportInput =
+    document.getElementById("backupImportInput");
+
+function isPlainObject(value) {
+    return Boolean(value) &&
+        typeof value === "object" &&
+        !Array.isArray(value);
+}
+
+function backupStoryIdsFromStorage() {
+
+    const ids = new Set();
+
+    for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i) || "";
+        /* Longer timestamp prefixes first so ts keys do not read as ids. */
+        const match = key.match(
+            /^veyra_(?:chat_ts|memory_ts|chat|memory|draft)_(.+)$/
+        );
+
+        if (match && BACKUP_STORY_ID.test(match[1])) {
+            ids.add(match[1]);
+        }
+
+    }
+
+    return [...ids];
+
+}
+
+function buildBackupPayload() {
+
+    const stories = {};
+
+    backupStoryIdsFromStorage().forEach(storyId => {
+
+        const entry = {};
+        const messages = getChatHistory(storyId).filter(message =>
+            message && typeof message.text === "string"
+        );
+        const memories = getMemories(storyId).filter(memory =>
+            memory && typeof memory.text === "string"
+        );
+        const draft = getDraft(storyId);
+        const chatStamp = localStorage.getItem(`veyra_chat_ts_${storyId}`);
+        const memoryStamp = localStorage.getItem(`veyra_memory_ts_${storyId}`);
+
+        if (messages.length) {
+            entry.messages = messages;
+        }
+
+        if (chatStamp) {
+            entry.updatedAt = chatStamp;
+        }
+
+        if (memories.length) {
+            entry.memories = memories;
+        }
+
+        if (memoryStamp) {
+            entry.memoriesUpdatedAt = memoryStamp;
+        }
+
+        if (draft.trim()) {
+            entry.draft = draft;
+        }
+
+        if (Object.keys(entry).length) {
+            stories[storyId] = entry;
+        }
+
+    });
+
+    return {
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt: new Date().toISOString(),
+        savedStories: getSavedStoryIds(),
+        savedAt: localStorage.getItem(SAVED_TS_KEY) || null,
+        preferences: {
+            language: localStorage.getItem("veyra_language"),
+            replyLength: localStorage.getItem("veyra_reply_length"),
+            tone: localStorage.getItem(TONE_KEY)
+        },
+        stories
+    };
+
+}
+
+function exportBackup() {
+
+    try {
+
+        const payload = buildBackupPayload();
+        const today = new Date().toISOString().slice(0, 10);
+
+        downloadTextFile(
+            JSON.stringify(payload, null, 2),
+            `veyra-backup-${today}.json`,
+            "application/json"
+        );
+
+        const chatCount = Object.keys(payload.stories).length;
+
+        showToast(
+            `Backup exported ✓ ${chatCount} ${chatCount === 1 ? "chat" : "chats"}`
+        );
+
+    } catch (error) {
+
+        showToast("Backup export failed");
+
+    }
+
+}
+
+function cleanBackupStamp(value) {
+
+    if (typeof value !== "string" && typeof value !== "number") {
+        return null;
+    }
+
+    const time = Date.parse(value);
+
+    return Number.isNaN(time) ? null : new Date(time).toISOString();
+
+}
+
+function cleanBackupMessage(raw) {
+
+    if (!isPlainObject(raw)) {
+        return null;
+    }
+
+    const text = typeof raw.text === "string"
+        ? raw.text.trim().slice(0, 4000)
+        : "";
+
+    if (!text) {
+        return null;
+    }
+
+    const message = {
+        id: typeof raw.id === "string" && raw.id.trim()
+            ? raw.id.trim().slice(0, 80)
+            : newMessageId(),
+        type: raw.type === "user" ? "user" : "ai",
+        text
+    };
+
+    if (typeof raw.action === "string" && raw.action.trim()) {
+        message.action = raw.action.trim().slice(0, 600);
+    }
+
+    if (typeof raw.emotion === "string" && raw.emotion.trim()) {
+        message.emotion = raw.emotion.trim().slice(0, 40);
+    }
+
+    if (typeof raw.reaction === "string" && raw.reaction.trim()) {
+        message.reaction = raw.reaction.trim().slice(0, 16);
+    }
+
+    if (typeof raw.time === "string" && raw.time.trim()) {
+        message.time = raw.time.trim().slice(0, 40);
+    }
+
+    if (Number.isFinite(raw.ts) && raw.ts > 0) {
+        message.ts = raw.ts;
+    }
+
+    if (raw.provisional === true) {
+        message.provisional = true;
+    }
+
+    return message;
+
+}
+
+function cleanBackupMemory(raw) {
+
+    if (!isPlainObject(raw)) {
+        return null;
+    }
+
+    const id = typeof raw.id === "string"
+        ? raw.id.trim().slice(0, 80)
+        : "";
+
+    const text = typeof raw.text === "string"
+        ? raw.text.trim().slice(0, 2000)
+        : "";
+
+    if (!id || !text) {
+        return null;
+    }
+
+    const memory = {
+        id,
+        type: raw.type === "user" ? "user" : "ai",
+        text
+    };
+
+    if (typeof raw.action === "string" && raw.action.trim()) {
+        memory.action = raw.action.trim().slice(0, 600);
+    }
+
+    return memory;
+
+}
+
+function sanitizeBackup(raw) {
+
+    if (
+        !isPlainObject(raw) ||
+        raw.format !== BACKUP_FORMAT ||
+        raw.version !== BACKUP_VERSION ||
+        !isPlainObject(raw.stories)
+    ) {
+        return null;
+    }
+
+    const stories = {};
+
+    Object.keys(raw.stories).forEach(storyId => {
+
+        if (!BACKUP_STORY_ID.test(storyId)) {
+            return;
+        }
+
+        const source = raw.stories[storyId];
+
+        if (!isPlainObject(source)) {
+            return;
+        }
+
+        const messages = [];
+        const messageIds = new Set();
+
+        (Array.isArray(source.messages) ? source.messages : [])
+            .forEach(item => {
+
+                const message = cleanBackupMessage(item);
+
+                if (!message || messageIds.has(message.id)) {
+                    return;
+                }
+
+                messageIds.add(message.id);
+                messages.push(message);
+
+            });
+
+        const memories = [];
+
+        (Array.isArray(source.memories) ? source.memories : [])
+            .forEach(item => {
+
+                if (memories.length >= 20) {
+                    return;
+                }
+
+                const memory = cleanBackupMemory(item);
+
+                if (
+                    !memory ||
+                    memories.some(existing => existing.id === memory.id)
+                ) {
+                    return;
+                }
+
+                memories.push(memory);
+
+            });
+
+        const draft = typeof source.draft === "string"
+            ? source.draft.slice(0, 4000)
+            : "";
+
+        if (!messages.length && !memories.length && !draft.trim()) {
+            return;
+        }
+
+        stories[storyId] = {
+            messages: messages.slice(-300),
+            memories,
+            draft,
+            updatedAt: cleanBackupStamp(source.updatedAt),
+            memoriesUpdatedAt: cleanBackupStamp(source.memoriesUpdatedAt)
+        };
+
+    });
+
+    const savedStories = [
+        ...new Set(
+            (Array.isArray(raw.savedStories) ? raw.savedStories : [])
+                .filter(id =>
+                    typeof id === "string" && BACKUP_STORY_ID.test(id)
+                )
+        )
+    ];
+
+    const preferences = {};
+    const prefSource = isPlainObject(raw.preferences)
+        ? raw.preferences
+        : {};
+
+    if (["en", "hi", "hin"].includes(prefSource.language)) {
+        preferences.language = prefSource.language;
+    }
+
+    if (["short", "normal", "long"].includes(prefSource.replyLength)) {
+        preferences.replyLength = prefSource.replyLength;
+    }
+
+    if (
+        ["auto", "flirty", "playful", "soft", "bold", "moody"]
+            .includes(prefSource.tone)
+    ) {
+        preferences.tone = prefSource.tone;
+    }
+
+    return {
+        stories,
+        savedStories,
+        preferences
+    };
+
+}
+
+function applyBackupPreferences(preferences) {
+
+    if (preferences.language) {
+        localStorage.setItem("veyra_language", preferences.language);
+
+        if (languageSelect) {
+            languageSelect.value = preferences.language;
+            languageSelect.dispatchEvent(new Event("change"));
+        }
+    }
+
+    if (preferences.replyLength) {
+        localStorage.setItem("veyra_reply_length", preferences.replyLength);
+
+        if (lengthSelect) {
+            lengthSelect.value = preferences.replyLength;
+        }
+    }
+
+    if (preferences.tone) {
+        localStorage.setItem(TONE_KEY, preferences.tone);
+
+        if (toneSelect) {
+            toneSelect.value = preferences.tone;
+        }
+    }
+
+}
+
+function applyRestoredBackup(backup) {
+
+    const keysToRemove = [];
+
+    for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i) || "";
+
+        if (
+            key.startsWith("veyra_chat_") ||
+            key.startsWith("veyra_memory_") ||
+            key.startsWith("veyra_draft_") ||
+            key === SAVED_STORIES_KEY ||
+            key === SAVED_TS_KEY
+        ) {
+            keysToRemove.push(key);
+        }
+
+    }
+
+    keysToRemove.forEach(key => localStorage.removeItem(key));
+
+    const now = new Date().toISOString();
+    const storyIds = Object.keys(backup.stories);
+
+    storyIds.forEach(storyId => {
+
+        const entry = backup.stories[storyId];
+
+        if (entry.messages.length) {
+            localStorage.setItem(
+                `veyra_chat_${storyId}`,
+                JSON.stringify(entry.messages)
+            );
+            localStorage.setItem(`veyra_chat_ts_${storyId}`, now);
+        }
+
+        if (entry.memories.length) {
+            localStorage.setItem(
+                `veyra_memory_${storyId}`,
+                JSON.stringify(entry.memories)
+            );
+            localStorage.setItem(`veyra_memory_ts_${storyId}`, now);
+        }
+
+        if (entry.draft.trim()) {
+            localStorage.setItem(`veyra_draft_${storyId}`, entry.draft);
+        }
+
+    });
+
+    localStorage.setItem(
+        SAVED_STORIES_KEY,
+        JSON.stringify(backup.savedStories)
+    );
+    localStorage.setItem(SAVED_TS_KEY, now);
+
+    applyBackupPreferences(backup.preferences);
+
+    return now;
+
+}
+
+async function pushRestoredBackupToServer(backup, previousIds) {
+
+    const tasks = [];
+    const ids = new Set([...previousIds, ...Object.keys(backup.stories)]);
+
+    ids.forEach(storyId => {
+
+        const entry = backup.stories[storyId];
+        const encoded = encodeURIComponent(storyId);
+
+        if (entry && entry.messages.length) {
+
+            tasks.push(fetch(
+                `${API_BASE}/chats/${encoded}`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ messages: entry.messages })
+                }
+            ));
+
+        } else {
+
+            tasks.push(fetch(
+                `${API_BASE}/chats/${encoded}`,
+                { method: "DELETE" }
+            ));
+
+        }
+
+        if (entry) {
+
+            tasks.push(fetch(
+                `${API_BASE}/chats/${encoded}/memories`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ memories: entry.memories })
+                }
+            ));
+
+        }
+
+    });
+
+    tasks.push(syncBookmarksToServer());
+
+    await Promise.race([
+        Promise.allSettled(tasks),
+        new Promise(resolve => setTimeout(resolve, 2500))
+    ]);
+
+}
+
+function refreshAfterBackupRestore(backup) {
+
+    setMemoryOpen(false);
+    setRecapOpen(false);
+
+    /*
+     * Drop stale server summaries so restored local counts and timestamps
+     * show immediately; the fresh index is loaded again after the push.
+     */
+    Object.keys(serverChatIndex).forEach(storyId => {
+        delete serverChatIndex[storyId];
+    });
+
+    const draftIds = Object.keys(backup.stories);
+
+    draftIds.forEach(storyId => refreshStoryDraftUI(storyId));
+
+    if (
+        currentRoute().page === "chat" &&
+        currentStoryId &&
+        storiesData[currentStoryId]
+    ) {
+        openStory(currentStoryId, { fromRoute: true });
+    } else {
+        refreshStoryCardMeta(currentStoryId);
+    }
+
+    refreshSavedStoryUI();
+    refreshAllStoryCardMeta();
+
+    if (window.VEYRA_HOME_READY) {
+        renderHome();
+    }
+
+}
+
+async function restoreBackupFile(file) {
+
+    if (!file) {
+        return;
+    }
+
+    if (file.size > BACKUP_MAX_BYTES) {
+        showToast("Backup file is too large (max 5 MB)");
+        return;
+    }
+
+    let raw;
+
+    try {
+        raw = JSON.parse(await file.text());
+    } catch (error) {
+        showToast("Backup file is not valid JSON");
+        return;
+    }
+
+    const backup = sanitizeBackup(raw);
+
+    if (!backup) {
+        showToast("This file is not a VEYRA backup");
+        return;
+    }
+
+    const storyIds = Object.keys(backup.stories);
+    const messageCount = storyIds.reduce(
+        (total, storyId) =>
+            total + backup.stories[storyId].messages.length,
+        0
+    );
+
+    const confirmed = confirm(
+        `Restore ${storyIds.length} ${storyIds.length === 1 ? "chat" : "chats"} ` +
+        `(${messageCount} ${messageCount === 1 ? "message" : "messages"}) from this backup?\n\n` +
+        "This replaces local chats, pinned memories, drafts and saved stories on this device."
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    const previousIds = new Set([
+        ...backupStoryIdsFromStorage(),
+        ...Object.keys(serverChatIndex)
+    ]);
+
+    try {
+        applyRestoredBackup(backup);
+    } catch (error) {
+        showToast("Restore failed: browser storage is full");
+        return;
+    }
+
+    await pushRestoredBackupToServer(backup, previousIds);
+
+    refreshAfterBackupRestore(backup);
+
+    /* Refresh the server index in the background after the push. */
+    if (typeof loadServerChatIndex === "function") {
+        loadServerChatIndex();
+    }
+
+    showToast(
+        `Backup restored ✓ ${messageCount} ${messageCount === 1 ? "message" : "messages"}`
+    );
+
+}
+
+if (backupExportBtn) {
+    backupExportBtn.addEventListener("click", exportBackup);
+}
+
+if (backupImportBtn && backupImportInput) {
+
+    backupImportBtn.addEventListener("click", () => {
+        backupImportInput.click();
+    });
+
+    backupImportInput.addEventListener("change", async () => {
+
+        const file = backupImportInput.files &&
+            backupImportInput.files[0];
+
+        backupImportInput.value = "";
+
+        await restoreBackupFile(file);
+
+    });
+
+}
+
+/* =====================================================
    VEYRA — MESSAGE REACTIONS
    ===================================================== */
 
