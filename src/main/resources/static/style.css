@@ -246,6 +246,15 @@ select:focus-visible,
     color: var(--faint);
 }
 
+.story-search-status {
+    margin: -6px 0 14px;
+
+    color: var(--muted);
+
+    font-size: 12px;
+    letter-spacing: 0.01em;
+}
+
 .story-search-empty {
     display: none;
 

@@ -4359,6 +4359,9 @@ const storySearch =
 const storySearchEmpty =
     document.getElementById("storySearchEmpty");
 
+const storySearchStatus =
+    document.getElementById("storySearchStatus");
+
 function matchesStorySearch(story, query) {
 
     if (!query) {
@@ -4449,6 +4452,31 @@ function applyStoryFilters(selected) {
             savedOnly
                 ? "Abhi koi story saved nahi hai. Kisi card ke corner pe ☆ dabao."
                 : "Koi story nahi mili. Kuch aur try karo.";
+
+    }
+
+    if (storySearchStatus) {
+
+        const rawQuery = storySearch
+            ? storySearch.value.trim()
+            : "";
+        const noun = visibleCards === 1 ? "story" : "stories";
+        let statusText = "";
+
+        if (savedOnly) {
+            statusText = rawQuery
+                ? `${visibleCards} saved ${noun} for “${rawQuery}”`
+                : `${visibleCards} saved ${noun}`;
+        } else if (rawQuery) {
+            statusText = selected === "All"
+                ? `${visibleCards} ${noun} for “${rawQuery}”`
+                : `${visibleCards} ${noun} for “${rawQuery}” in ${selected}`;
+        } else if (selected !== "All") {
+            statusText = `${visibleCards} ${noun} in ${selected}`;
+        }
+
+        storySearchStatus.textContent = statusText;
+        storySearchStatus.hidden = !statusText;
 
     }
 
@@ -4555,7 +4583,53 @@ if (storySearch) {
 
     storySearch.addEventListener("input", applyRoute);
 
+    storySearch.addEventListener("keydown", event => {
+
+        if (event.key === "Escape" && storySearch.value) {
+            event.preventDefault();
+            storySearch.value = "";
+            applyRoute();
+        }
+
+    });
+
 }
+
+document.addEventListener("keydown", event => {
+
+    if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.key !== "/"
+    ) {
+        return;
+    }
+
+    if (currentRoute().page !== "stories" || !storySearch) {
+        return;
+    }
+
+    const active = document.activeElement;
+
+    if (
+        active &&
+        (
+            active.tagName === "INPUT" ||
+            active.tagName === "TEXTAREA" ||
+            active.tagName === "SELECT" ||
+            active.isContentEditable
+        )
+    ) {
+        return;
+    }
+
+    event.preventDefault();
+    storySearch.focus();
+    storySearch.select();
+
+});
 
 buildSectionTabs();
 applyRoute();

@@ -8,7 +8,7 @@
 
     <title>Veyra</title>
 
-    <link rel="stylesheet" href="style.css?v=32">
+    <link rel="stylesheet" href="style.css?v=33">
 
 </head>
 
@@ -234,7 +234,17 @@
                 type="search"
                 placeholder="Search stories, hooks, moods..."
                 autocomplete="off"
+                aria-label="Search stories"
+                aria-controls="storySections"
             >
+
+            <p
+                id="storySearchStatus"
+                class="story-search-status"
+                role="status"
+                aria-live="polite"
+                hidden
+            ></p>
 
             <div class="library-tools" aria-label="Local backup">
                 <button
@@ -996,7 +1006,7 @@
 
     <!-- ================= JAVASCRIPT ================= -->
 
-    <script src="script.js?v=37"></script>
+    <script src="script.js?v=38"></script>
 
 
 </body>
