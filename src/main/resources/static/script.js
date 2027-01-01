@@ -1428,7 +1428,54 @@ function buildTranscript(storyId) {
     return lines.join("\n");
 }
 
-function transcriptFileName(storyId) {
+function buildMarkdownTranscript(storyId) {
+    const story = storiesData[storyId];
+    const history = getChatHistory(storyId);
+    const title = story ? story.title : "Chat";
+
+    const blocks = [
+        `# VEYRA — ${title}`,
+        `_Exported ${new Date().toLocaleString()}_`,
+        "---"
+    ];
+
+    history.forEach(message => {
+
+        if (!message || typeof message.text !== "string") {
+            return;
+        }
+
+        const text = message.text.trim();
+        const action = (message.action || "").trim();
+
+        if (!text && !action) {
+            return;
+        }
+
+        const who =
+            message.type === "user"
+                ? "You"
+                : `Her${message.emotion ? ` _(${message.emotion})_` : ""}`;
+
+        const stamp = message.time ? ` · ${message.time}` : "";
+        const lines = [`**${who}**${stamp}`];
+
+        if (action) {
+            lines.push(`_${action}_`);
+        }
+
+        if (text) {
+            lines.push(text);
+        }
+
+        blocks.push(lines.join("\n\n"));
+
+    });
+
+    return blocks.join("\n\n") + "\n";
+}
+
+function transcriptFileName(storyId, extension = ".txt") {
     const story = storiesData[storyId];
     const slug = (story ? story.title : "chat")
         .toLowerCase()
@@ -1439,7 +1486,26 @@ function transcriptFileName(storyId) {
         .toISOString()
         .slice(0, 10);
 
-    return `veyra-${slug || "chat"}-${today}.txt`;
+    return `veyra-${slug || "chat"}-${today}${extension}`;
+}
+
+function downloadTextFile(text, fileName, mimeType) {
+    const blob = new Blob(
+        [text],
+        { type: `${mimeType};charset=utf-8` }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = fileName;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
 
 function downloadTranscript() {
@@ -1447,23 +1513,23 @@ function downloadTranscript() {
         return;
     }
 
-    const text = buildTranscript(currentStoryId);
-    const blob = new Blob(
-        [text],
-        { type: "text/plain;charset=utf-8" }
+    downloadTextFile(
+        buildTranscript(currentStoryId),
+        transcriptFileName(currentStoryId),
+        "text/plain"
     );
+}
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+function downloadMarkdownTranscript() {
+    if (!currentStoryId) {
+        return;
+    }
 
-    link.href = url;
-    link.download = transcriptFileName(currentStoryId);
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1200);
+    downloadTextFile(
+        buildMarkdownTranscript(currentStoryId),
+        transcriptFileName(currentStoryId, ".md"),
+        "text/markdown"
+    );
 }
 
 /* =====================================================
@@ -3914,6 +3980,13 @@ if (moreBtn && chatMenu) {
 
                 downloadTranscript();
                 showToast("Chat downloaded ⬇");
+
+            }
+
+            else if (action === "download-md") {
+
+                downloadMarkdownTranscript();
+                showToast("Markdown downloaded ⬇");
 
             }
 
