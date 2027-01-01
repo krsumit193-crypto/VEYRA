@@ -312,9 +312,10 @@ class ChatStoreTest {
         try (Stream<Path> files = Files.list(dataDir)) {
             List<String> names = files
                     .map(path -> path.getFileName().toString())
+                    .sorted()
                     .toList();
 
-            assertEquals(List.of("chats.json"), names);
+            assertEquals(List.of("chats.json", "chats.json.bak"), names);
         }
 
         /* The replaced file is complete and reloads cleanly. */
@@ -322,5 +323,60 @@ class ChatStoreTest {
 
         assertEquals(2, reloaded.list().size());
         assertEquals("good night", reloaded.get("story2").getMessages().get(0).getText());
+    }
+
+    @Test
+    void recoversSavedChatsFromBackupWhenMainFileIsCorrupted() throws Exception {
+
+        store().save("story1", List.of(message("m1", "hello")));
+        store().save("story2", List.of(message("m2", "good night")));
+
+        Path mainFile = dataDir.resolve("chats.json");
+        Files.writeString(mainFile, "{ this is not valid json");
+
+        ChatStore recovered = store();
+
+        assertEquals(2, recovered.list().size());
+        assertEquals("hello", recovered.get("story1").getMessages().get(0).getText());
+        assertEquals("good night", recovered.get("story2").getMessages().get(0).getText());
+
+        /* The unreadable file is kept for inspection, not silently destroyed. */
+        assertFalse(Files.exists(mainFile));
+        assertTrue(Files.exists(dataDir.resolve("chats.json.corrupt")));
+        assertTrue(
+                Files.readString(dataDir.resolve("chats.json.corrupt"))
+                        .contains("not valid json")
+        );
+
+        /* A later save writes a fresh main file again. */
+        recovered.save("story3", List.of(message("m3", "wapis aa gaye")));
+        assertTrue(Files.exists(mainFile));
+        assertEquals(3, store().list().size());
+    }
+
+    @Test
+    void recoversSavedChatsFromBackupWhenMainFileIsMissing() throws Exception {
+
+        store().save("story1", List.of(message("m1", "hello")));
+
+        Files.delete(dataDir.resolve("chats.json"));
+
+        ChatStore recovered = store();
+
+        assertEquals(1, recovered.list().size());
+        assertEquals("hello", recovered.get("story1").getMessages().get(0).getText());
+        assertFalse(Files.exists(dataDir.resolve("chats.json.corrupt")));
+    }
+
+    @Test
+    void startsEmptyWhenBothMainAndBackupFilesAreUnreadable() throws Exception {
+
+        Files.writeString(dataDir.resolve("chats.json"), "{ broken");
+        Files.writeString(dataDir.resolve("chats.json.bak"), "{ also broken");
+
+        ChatStore recovered = store();
+
+        assertTrue(recovered.list().isEmpty());
+        assertTrue(Files.exists(dataDir.resolve("chats.json.corrupt")));
     }
 }

@@ -1,6 +1,7 @@
 package com.veyra.veyrabackend;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,6 +48,8 @@ public class ChatStore {
 
     private final JsonMapper jsonMapper;
     private final Path dataFile;
+    private final Path backupFile;
+    private final Path corruptFile;
 
     private final Map<String, StoredChat> chats = new LinkedHashMap<>();
 
@@ -61,6 +64,8 @@ public class ChatStore {
     ) {
         this.jsonMapper = jsonMapper;
         this.dataFile = Path.of(dataDir, "chats.json");
+        this.backupFile = Path.of(dataDir, "chats.json.bak");
+        this.corruptFile = Path.of(dataDir, "chats.json.corrupt");
 
         chats.putAll(readChats());
     }
@@ -327,28 +332,83 @@ public class ChatStore {
                 : trimmed.substring(0, limit).trim();
     }
 
+    /**
+     * Loads the main file, then falls back to the last good backup. A broken
+     * main file is moved aside instead of being overwritten silently, so the
+     * raw data stays available for inspection or manual recovery.
+     */
     private Map<String, StoredChat> readChats() {
 
-        if (!Files.exists(dataFile)) {
-            return Map.of();
+        if (Files.exists(dataFile)) {
+            try {
+                return parseChats(dataFile);
+            } catch (Exception e) {
+                log.warn(
+                        "VEYRA: could not read {} ({}). Trying the last backup.",
+                        dataFile,
+                        e.getMessage()
+                );
+                quarantineCorruptFile();
+            }
         }
 
-        try {
-            ChatStoreData data = jsonMapper
-                    .readValue(Files.newInputStream(dataFile), ChatStoreData.class);
+        if (Files.exists(backupFile)) {
+            try {
+                Map<String, StoredChat> recovered = parseChats(backupFile);
 
-            return data.getChats() == null
+                log.info(
+                        "VEYRA: recovered {} saved chat(s) from {}.",
+                        recovered.size(),
+                        backupFile
+                );
+
+                return recovered;
+
+            } catch (Exception e) {
+                log.warn(
+                        "VEYRA: could not read backup {} ({}). Starting without saved chats.",
+                        backupFile,
+                        e.getMessage()
+                );
+            }
+        }
+
+        return Map.of();
+    }
+
+    private Map<String, StoredChat> parseChats(Path file) throws IOException {
+
+        try (InputStream input = Files.newInputStream(file)) {
+
+            ChatStoreData data = jsonMapper.readValue(input, ChatStoreData.class);
+
+            return data == null || data.getChats() == null
                     ? Map.of()
                     : data.getChats();
+        }
+    }
+
+    private void quarantineCorruptFile() {
+
+        try {
+            Files.move(
+                    dataFile,
+                    corruptFile,
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+
+            log.warn(
+                    "VEYRA: moved unreadable {} to {}.",
+                    dataFile,
+                    corruptFile
+            );
 
         } catch (Exception e) {
             log.warn(
-                    "VEYRA: could not read {} ({}). Starting without saved chats.",
+                    "VEYRA: could not move unreadable {} aside ({}).",
                     dataFile,
                     e.getMessage()
             );
-
-            return Map.of();
         }
     }
 
@@ -405,6 +465,64 @@ public class ChatStore {
                     Files.deleteIfExists(tempFile);
                 } catch (IOException ignored) {
                     /* Best effort cleanup; the old chats.json is intact. */
+                }
+            }
+        }
+
+        snapshotBackup();
+    }
+
+    /**
+     * Mirrors the freshly saved file to chats.json.bak. Best effort by design:
+     * a missing backup must never fail a save that already landed safely.
+     */
+    private void snapshotBackup() {
+
+        Path backupTemp = null;
+
+        try {
+            backupTemp = Files.createTempFile(
+                    dataFile.getParent(),
+                    "chats-bak-",
+                    ".tmp"
+            );
+
+            Files.copy(
+                    dataFile,
+                    backupTemp,
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+
+            try {
+                Files.move(
+                        backupTemp,
+                        backupFile,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                );
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(
+                        backupTemp,
+                        backupFile,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            }
+
+            backupTemp = null;
+
+        } catch (Exception e) {
+            log.warn(
+                    "VEYRA: could not refresh backup {} ({}).",
+                    backupFile,
+                    e.getMessage()
+            );
+
+        } finally {
+            if (backupTemp != null) {
+                try {
+                    Files.deleteIfExists(backupTemp);
+                } catch (IOException ignored) {
+                    /* The main chats.json is already complete. */
                 }
             }
         }
