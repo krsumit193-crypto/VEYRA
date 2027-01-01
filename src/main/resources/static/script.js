@@ -3912,7 +3912,18 @@ async function clearCurrentChat() {
 
 if (moreBtn && chatMenu) {
 
-    const setMenuOpen = open => {
+    chatMenu.setAttribute("role", "menu");
+
+    chatMenu.querySelectorAll("button").forEach(button => {
+        button.setAttribute("role", "menuitem");
+    });
+
+    const menuItems = () =>
+        [...chatMenu.querySelectorAll("button:not([disabled])")];
+
+    const setMenuOpen = (open, options = {}) => {
+
+        const wasOpen = !chatMenu.hidden;
 
         chatMenu.hidden = !open;
 
@@ -3920,6 +3931,24 @@ if (moreBtn && chatMenu) {
             "aria-expanded",
             open ? "true" : "false"
         );
+
+        if (open) {
+
+            const items = menuItems();
+
+            if (!items.length) {
+                return;
+            }
+
+            items[options.focusLast ? items.length - 1 : 0].focus();
+
+            return;
+
+        }
+
+        if (wasOpen && options.restoreFocus) {
+            moreBtn.focus({ preventScroll: true });
+        }
 
     };
 
@@ -3930,6 +3959,44 @@ if (moreBtn && chatMenu) {
             event.stopPropagation();
 
             setMenuOpen(chatMenu.hidden);
+
+        }
+    );
+
+    chatMenu.addEventListener(
+        "keydown",
+        event => {
+
+            const items = menuItems();
+
+            if (!items.length) {
+                return;
+            }
+
+            const current = items.indexOf(document.activeElement);
+
+            if (event.key === "ArrowDown") {
+                event.preventDefault();
+                items[(current + 1) % items.length].focus();
+            } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                items[
+                    (current - 1 + items.length) % items.length
+                ].focus();
+            } else if (event.key === "Home") {
+                event.preventDefault();
+                items[0].focus();
+            } else if (event.key === "End") {
+                event.preventDefault();
+                items[items.length - 1].focus();
+            } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setMenuOpen(false, { restoreFocus: true });
+            } else if (event.key === "Tab") {
+                /* Close first so Tab continues from the trigger button. */
+                setMenuOpen(false, { restoreFocus: true });
+            }
 
         }
     );
@@ -3947,7 +4014,7 @@ if (moreBtn && chatMenu) {
 
             const action = button.dataset.action;
 
-            setMenuOpen(false);
+            setMenuOpen(false, { restoreFocus: true });
 
             if (action === "memory") {
 
@@ -4027,7 +4094,7 @@ if (moreBtn && chatMenu) {
                 event.key === "Escape" &&
                 !chatMenu.hidden
             ) {
-                setMenuOpen(false);
+                setMenuOpen(false, { restoreFocus: true });
             }
 
         }
