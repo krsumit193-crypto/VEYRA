@@ -67,7 +67,7 @@ public class ChatStore {
         this.backupFile = Path.of(dataDir, "chats.json.bak");
         this.corruptFile = Path.of(dataDir, "chats.json.corrupt");
 
-        chats.putAll(readChats());
+        chats.putAll(sanitizeLoaded(readChats()));
     }
 
     public synchronized StoredChat get(String storyId) {
@@ -374,6 +374,71 @@ public class ChatStore {
         }
 
         return Map.of();
+    }
+
+    /**
+     * Hand-edited files, older versions and partial restores can carry stale
+     * entries. Run everything through the same cleaning rules as live saves
+     * so bad data never reaches prompts or the UI.
+     */
+    private Map<String, StoredChat> sanitizeLoaded(
+            Map<String, StoredChat> loaded
+    ) {
+
+        Map<String, StoredChat> sanitized = new LinkedHashMap<>();
+
+        if (loaded == null || loaded.isEmpty()) {
+            return sanitized;
+        }
+
+        for (Map.Entry<String, StoredChat> entry : loaded.entrySet()) {
+
+            String key = entry.getKey();
+
+            if (key == null || !STORY_ID.matcher(key).matches()) {
+                continue;
+            }
+
+            StoredChat source = entry.getValue();
+
+            if (source == null) {
+                continue;
+            }
+
+            List<ChatMessage> messages = clean(source.getMessages());
+            List<ChatMemory> memories = cleanMemories(source.getMemories());
+
+            if (messages.isEmpty() && memories.isEmpty()) {
+                continue;
+            }
+
+            sanitized.put(key, new StoredChat(
+                    key,
+                    cleanStamp(source.getUpdatedAt()),
+                    messages,
+                    memories,
+                    cleanStamp(source.getMemoriesUpdatedAt())
+            ));
+        }
+
+        return sanitized;
+    }
+
+    private String cleanStamp(String value) {
+
+        if (value == null) {
+            return null;
+        }
+
+        String trimmed = value.trim();
+
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+
+        return trimmed.length() <= 64
+                ? trimmed
+                : trimmed.substring(0, 64);
     }
 
     private Map<String, StoredChat> parseChats(Path file) throws IOException {

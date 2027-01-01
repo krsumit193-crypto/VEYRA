@@ -9,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -378,5 +380,92 @@ class ChatStoreTest {
 
         assertTrue(recovered.list().isEmpty());
         assertTrue(Files.exists(dataDir.resolve("chats.json.corrupt")));
+    }
+
+    @Test
+    void sanitizesHandEditedOrLegacyChatsOnLoad() throws Exception {
+
+        ChatMessage duplicate = message("m1", "  first  ");
+        ChatMessage replayed = message("m1", "duplicate copy");
+        ChatMessage blank = message("m2", "   ");
+        ChatMessage longMessage = message(
+                "m3",
+                "a".repeat(ChatStore.MAX_TEXT_LENGTH + 30)
+        );
+        ChatMessage unknownType = message("m4", "system line");
+        unknownType.setType("system");
+
+        ChatStore.StoredChat good = new ChatStore.StoredChat(
+                "ignored-story-field",
+                "  2026-01-01T00:00:00Z  ",
+                List.of(duplicate, replayed, blank, longMessage, unknownType),
+                List.of(memory("x1", "Rain."), memory("x1", "dup"), memory("x2", " ")),
+                "  mem-stamp  "
+        );
+
+        ChatStore.StoredChat stray = new ChatStore.StoredChat(
+                "story1",
+                null,
+                List.of(message("m9", "should not survive")),
+                List.of(),
+                null
+        );
+
+        ChatStore.StoredChat memoryOnly = new ChatStore.StoredChat(
+                "story3",
+                "   ",
+                null,
+                List.of(memory("x3", "Only pinned detail")),
+                " "
+        );
+
+        ChatStore.StoredChat empty = new ChatStore.StoredChat(
+                "story2",
+                null,
+                List.of(),
+                List.of(),
+                null
+        );
+
+        Map<String, ChatStore.StoredChat> raw = new LinkedHashMap<>();
+        raw.put("story1", good);
+        raw.put("../evil", stray);
+        raw.put("story2", empty);
+        raw.put("story3", memoryOnly);
+        raw.put("story4", null);
+
+        ChatStore.ChatStoreData data = new ChatStore.ChatStoreData();
+        data.setChats(raw);
+
+        JsonMapper mapper = JsonMapper.builder().build();
+        mapper.writerWithDefaultPrettyPrinter()
+                .writeValue(dataDir.resolve("chats.json").toFile(), data);
+
+        ChatStore loaded = new ChatStore(mapper, dataDir.toString());
+
+        List<ChatStore.ChatSummary> summaries = loaded.list();
+        assertEquals(1, summaries.size());
+        assertEquals("story1", summaries.get(0).getStoryId());
+
+        ChatStore.StoredChat cleaned = loaded.get("story1");
+        assertEquals("story1", cleaned.getStoryId());
+        assertEquals("2026-01-01T00:00:00Z", cleaned.getUpdatedAt());
+        assertEquals(3, cleaned.getMessages().size());
+        assertEquals("first", cleaned.getMessages().get(0).getText());
+        assertEquals(ChatStore.MAX_TEXT_LENGTH, cleaned.getMessages().get(1).getText().length());
+        assertEquals("ai", cleaned.getMessages().get(2).getType());
+        assertEquals(1, cleaned.getMemories().size());
+        assertEquals("Rain.", cleaned.getMemories().get(0).getText());
+        assertEquals("mem-stamp", cleaned.getMemoriesUpdatedAt());
+
+        assertTrue(loaded.get("story2").getMessages().isEmpty());
+        assertEquals(null, loaded.get("story2").getUpdatedAt());
+
+        ChatStore.StoredChat onlyMemories = loaded.get("story3");
+        assertEquals(1, onlyMemories.getMemories().size());
+        assertEquals("x3", onlyMemories.getMemories().get(0).getId());
+        assertEquals(null, onlyMemories.getUpdatedAt());
+        assertEquals(null, onlyMemories.getMemoriesUpdatedAt());
+        assertTrue(onlyMemories.getMessages().isEmpty());
     }
 }
